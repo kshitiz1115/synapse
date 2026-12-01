@@ -16,7 +16,14 @@ def record(**overrides):
 
 
 def test_normalization_ignores_common_legal_suffixes_and_punctuation():
-    assert normalize_text("Aarav Manufacturing Pvt. Ltd.") == normalize_text("Aarav Manufacturing")
+    variants = [
+        "Aarav Manufacturing Pvt Ltd",
+        "Aarav Manufacturing Private Limited",
+        "Aarav Manufacturing Pvt. Ltd.",
+        "Aarav Manufacturing, Private Limited",
+    ]
+    assert len({normalize_text(name) for name in variants}) == 1
+    assert normalize_text(variants[0]) == normalize_text("Aarav Manufacturing")
 
 
 def test_exact_gstin_and_independent_signals_produce_high_confidence_match():

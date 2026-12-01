@@ -7,10 +7,11 @@ SYNAPSE is a synthetic-data B2B identity and customer intelligence prototype. It
 ## What is implemented
 
 - Overview with live PostgreSQL-backed counts, industry segments, order-value trend, and recent interaction activity.
+- Mobile-first Field account brief with account search, identity status and confidence disclosure, contacts with tap-to-call/email, locations, recent purchases/interactions, predicted product interests, suggested follow-up, and expandable source evidence. Missing information is labelled Unknown.
 - Customer search across company name, GSTIN, email, and phone; city/industry filters, pagination, source-backed profiles, orders, people, evidence, and recommendations.
 - Interactive company/person/location/order/product graph with node-type filters, pan/zoom, selectable nodes and relationships, source records, and confidence metadata.
 - Territory filters for city, district, PIN code, and industry, with account activity and a disclosed 8%-of-synthetic-revenue estimate.
-- Explainable prospect rankings with reference accounts, score components, supporting fields, and a clear heuristic-not-probability disclosure.
+- Explainable prospect rankings with reference accounts, score components, source-record identifiers, supporting fields, and a clear heuristic-not-probability disclosure.
 - A deterministic Apex Robotics judge-demo scenario with fragmented records, explicit identifier conflicts, a similar but distinct business, a matching prospect, synthetic orders, evidence, and browsing signals.
 - Next-need affinity rankings using synthetic purchase and browsing signals; recommendations are explicitly predictions, not confirmed customer needs.
 - Data centre with paginated imported source records, candidate generation, conflict-aware human review, and an append-only decision audit.
@@ -101,7 +102,8 @@ The seed script is a synthetic source adapter, not a live ingestion integration.
 ## Five-minute demonstration
 
 1. Open Overview and follow the **Apex Robotics** Demo Dataset journey card.
-2. In Customer intelligence, compare the prefilled Apex Robotics records with Apex Robotics Components; inspect the different GSTINs, phones, source rows, and timestamps.
-3. In Data & resolution, run the scan if needed. Inspect the Apex pair's matched name/domain/location signals and conflicting GSTIN/phone evidence. Reject to keep separate, or explicitly acknowledge the conflicts to approve; the decision is audited and source records remain intact.
-4. Return to the Apex profile: after approval it aggregates both source records, orders, locations, evidence, and history. Open Knowledge graph to inspect the resolved-record, order, product, location, and contact relationships.
-5. In Lead discovery, use the preselected Apex reference account and expand Apex Industrial Automation to see its matching evidence. In Next-need prediction, inspect the Logistics affinity and supporting synthetic browse/order records. State clearly that rankings are heuristics, not probabilities or confirmed intent.
+2. Open **Field account brief** to review Apex’s identity state, contacts, purchase and interaction history, predicted product affinity, follow-up prompt, and source evidence in one view. Search by company name, GSTIN, email, or phone; unavailable fields are labelled Unknown.
+3. In Customer intelligence, compare the prefilled Apex Robotics records with Apex Robotics Components; inspect the different GSTINs, phones, source rows, and timestamps.
+4. In Data & resolution, run the scan if needed. Inspect the Apex pair's matched name/domain/location signals and conflicting GSTIN/phone evidence. Reject to keep separate, or explicitly acknowledge the conflicts to approve; the decision is audited and source records remain intact.
+5. Return to the Apex profile: after approval it aggregates both source records, orders, locations, evidence, and history. Open Knowledge graph to inspect the resolved-record, order, product, location, and contact relationships.
+6. In Lead discovery, use the preselected Apex reference account and expand Apex Industrial Automation to see its matching evidence. In Next-need prediction, inspect the Logistics affinity and supporting synthetic browse/order records. State clearly that rankings are heuristics, not probabilities or confirmed intent.

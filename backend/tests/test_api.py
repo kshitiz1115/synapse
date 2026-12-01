@@ -149,6 +149,8 @@ def test_leads_are_prospects_with_reference_evidence_and_rank_order(client):
     assert data["total"] == 16
     assert len(data["items"]) == 5
     assert all(item["is_prospect"] and item["reference_company"] and item["evidence"] for item in data["items"])
+    assert all(item["source_record_id"].startswith("SYN-RAW-") for item in data["items"])
+    assert all(item["reference_source_record_id"].startswith("SYN-RAW-") for item in data["items"])
     assert [item["score"] for item in data["items"]] == sorted(
         [item["score"] for item in data["items"]], reverse=True
     )
@@ -163,6 +165,10 @@ def test_predictions_explain_peer_and_observed_signals(client):
     assert data["synthetic_data"] is True
     assert "not a trained probability" in data["notice"]
     assert all(item["score_label"] and item["evidence"] for item in data["items"])
+    assert all(
+        any("Supporting record SYN-" in item for item in prediction["evidence"])
+        for prediction in data["items"]
+    )
     assert missing.status_code == 404
 
 

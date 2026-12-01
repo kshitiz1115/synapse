@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1050" viewBox="0 0 1920 1050" role="img" aria-labelledby="title description">
+  <title id="title">SYNAPSE architecture</title>
+  <desc id="description">Synthetic records flow through normalization, explainable identity resolution, a PostgreSQL-backed knowledge graph, intelligence services, and the React dashboard.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0d13"/>
+      <stop offset="1" stop-color="#111725"/>
+    </linearGradient>
+    <linearGradient id="header" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a090ff"/>
+      <stop offset="1" stop-color="#70a5ff"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
+      <path d="M1 1 L10 6 L1 11" fill="none" stroke="#7186c4" stroke-width="2"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .stage { fill: #f0f2f8; font-size: 23px; font-weight: 700; }
+      .tag { fill: #9ca8c2; font-size: 14px; font-weight: 700; letter-spacing: 1.6px; }
+      .body { fill: #c4ccdc; font-size: 17px; }
+      .subtle { fill: #8591aa; font-size: 15px; }
+      .badge { fill: #d3cbff; font-size: 14px; font-weight: 800; }
+    </style>
+  </defs>
+  <rect width="1920" height="1050" fill="url(#background)"/>
+  <path d="M0 164 H1920" stroke="#242c3d"/>
+  <text x="64" y="78" fill="#f3f4f8" font-size="43" font-weight="800" letter-spacing="2">SYNAPSE</text>
+  <text x="66" y="119" fill="#a6b0c5" font-size="20">Evidence-first business identity and intelligence</text>
+  <rect x="1573" y="54" width="282" height="42" rx="21" fill="#211e31" stroke="#51447c"/>
+  <text x="1714" y="81" text-anchor="middle" fill="#c6baff" font-size="15" font-weight="700" letter-spacing="1">DEMO DATASET · SYNTHETIC</text>
+
+  <g>
+    <rect x="50" y="205" width="270" height="590" rx="18" fill="#121827" stroke="#303b55"/>
+    <circle cx="82" cy="248" r="18" fill="#27233e"/><text x="82" y="253" text-anchor="middle" class="badge">01</text>
+    <text x="110" y="255" class="stage">Data sources</text>
+    <text x="76" y="307" class="tag">DETERMINISTIC SEED</text>
+    <text x="76" y="352" class="body"><tspan x="76">Company and imported</tspan><tspan x="76" dy="25">source records</tspan></text>
+    <text x="76" y="426" class="body"><tspan x="76">People, locations,</tspan><tspan x="76" dy="25">orders and products</tspan></text>
+    <text x="76" y="500" class="body"><tspan x="76">Interactions, browsing</tspan><tspan x="76" dy="25">signals and evidence</tspan></text>
+    <text x="76" y="574" class="body"><tspan x="76">Existing customers and</tspan><tspan x="76" dy="25">synthetic prospects</tspan></text>
+    <text x="76" y="708" class="subtle"><tspan x="76">No government or</tspan><tspan x="76" dy="22">commercial data feeds</tspan></text>
+  </g>
+  <g>
+    <rect x="360" y="205" width="270" height="590" rx="18" fill="#121827" stroke="#303b55"/>
+    <circle cx="392" cy="248" r="18" fill="#27233e"/><text x="392" y="253" text-anchor="middle" class="badge">02</text>
+    <text x="420" y="255" class="stage">Normalization</text>
+    <text x="386" y="307" class="tag">RESOLUTION ENGINE</text>
+    <text x="386" y="352" class="body"><tspan x="386">Normalize business names</tspan><tspan x="386" dy="25">and address text</tspan></text>
+    <text x="386" y="426" class="body"><tspan x="386">Validate GSTIN format;</tspan><tspan x="386" dy="25">normalize phone numbers</tspan></text>
+    <text x="386" y="500" class="body"><tspan x="386">Separate business email</tspan><tspan x="386" dy="25">domains from generic mail</tspan></text>
+    <text x="386" y="574" class="body"><tspan x="386">Use PIN code, industry and</tspan><tspan x="386" dy="25">related contact signals</tspan></text>
+    <text x="386" y="708" class="subtle">backend/app/resolution.py</text>
+  </g>
+  <g>
+    <rect x="670" y="205" width="270" height="590" rx="18" fill="#121827" stroke="#51447c"/>
+    <circle cx="702" cy="248" r="18" fill="#302b4d"/><text x="702" y="253" text-anchor="middle" class="badge">03</text>
+    <text x="730" y="255" class="stage">Entity resolution</text>
+    <text x="696" y="307" class="tag">EXPLAINABLE · HUMAN-LED</text>
+    <text x="696" y="352" class="body"><tspan x="696">Blocking creates candidate</tspan><tspan x="696" dy="25">pairs; RapidFuzz scores names</tspan></text>
+    <text x="696" y="426" class="body"><tspan x="696">Weighted signals produce a</tspan><tspan x="696" dy="25">rule-based match score</tspan></text>
+    <text x="696" y="500" class="body"><tspan x="696">GSTIN conflicts cap score;</tspan><tspan x="696" dy="25">weak signals never auto-merge</tspan></text>
+    <text x="696" y="574" class="body"><tspan x="696">Analyst approval/rejection</tspan><tspan x="696" dy="25">is retained in an audit trail</tspan></text>
+    <text x="696" y="708" class="subtle">Original source records persist</text>
+  </g>
+  <g>
+    <rect x="980" y="205" width="270" height="590" rx="18" fill="#121827" stroke="#303b55"/>
+    <circle cx="1012" cy="248" r="18" fill="#27233e"/><text x="1012" y="253" text-anchor="middle" class="badge">04</text>
+    <text x="1040" y="255" class="stage">Knowledge graph</text>
+    <text x="1006" y="307" class="tag">POSTGRESQL · SQLALCHEMY</text>
+    <text x="1006" y="352" class="body"><tspan x="1006">Resolved identity groups</tspan><tspan x="1006" dy="25">connect source companies</tspan></text>
+    <text x="1006" y="426" class="body"><tspan x="1006">Company, person, location,</tspan><tspan x="1006" dy="25">order and product nodes</tspan></text>
+    <text x="1006" y="500" class="body"><tspan x="1006">Edges carry source record,</tspan><tspan x="1006" dy="25">evidence and confidence</tspan></text>
+    <text x="1006" y="574" class="body"><tspan x="1006">FastAPI /api/graph builds</tspan><tspan x="1006" dy="25">the selected account graph</tspan></text>
+    <text x="1006" y="708" class="subtle">PostgreSQL is the system of record</text>
+  </g>
+  <g>
+    <rect x="1290" y="205" width="270" height="590" rx="18" fill="#121827" stroke="#303b55"/>
+    <circle cx="1322" cy="248" r="18" fill="#27233e"/><text x="1322" y="253" text-anchor="middle" class="badge">05</text>
+    <text x="1350" y="255" class="stage">Intelligence</text>
+    <text x="1316" y="307" class="tag">EVIDENCE-BACKED SIGNALS</text>
+    <text x="1316" y="352" class="body"><tspan x="1316">Lead ranking: scikit-learn</tspan><tspan x="1316" dy="25">profile similarity features</tspan></text>
+    <text x="1316" y="426" class="body"><tspan x="1316">Next need: peer purchases</tspan><tspan x="1316" dy="25">and browsing interactions</tspan></text>
+    <text x="1316" y="500" class="body"><tspan x="1316">Territory: customer activity</tspan><tspan x="1316" dy="25">and synthetic revenue fields</tspan></text>
+    <text x="1316" y="574" class="body"><tspan x="1316">Rankings are heuristics,</tspan><tspan x="1316" dy="25">not trained probabilities</tspan></text>
+    <text x="1316" y="708" class="subtle">Every score includes its basis</text>
+  </g>
+  <g>
+    <rect x="1600" y="205" width="270" height="590" rx="18" fill="#121827" stroke="#303b55"/>
+    <circle cx="1632" cy="248" r="18" fill="#27233e"/><text x="1632" y="253" text-anchor="middle" class="badge">06</text>
+    <text x="1660" y="255" class="stage">Dashboard</text>
+    <text x="1626" y="307" class="tag">REACT · TYPESCRIPT · VITE</text>
+    <text x="1626" y="352" class="body"><tspan x="1626">FastAPI serves live module</tspan><tspan x="1626" dy="25">data from PostgreSQL</tspan></text>
+    <text x="1626" y="426" class="body"><tspan x="1626">Recharts for metrics;</tspan><tspan x="1626" dy="25">React Flow for graph view</tspan></text>
+    <text x="1626" y="500" class="body"><tspan x="1626">Customer 360, review centre,</tspan><tspan x="1626" dy="25">territories and lead discovery</tspan></text>
+    <text x="1626" y="574" class="body"><tspan x="1626">Next-need predictions with</tspan><tspan x="1626" dy="25">source evidence and caveats</tspan></text>
+    <text x="1626" y="708" class="subtle">Synthetic demo workspace</text>
+  </g>
+
+  <path d="M325 500 H348" stroke="#7186c4" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M635 500 H658" stroke="#7186c4" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M945 500 H968" stroke="#8f7cf4" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M1255 500 H1278" stroke="#7186c4" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M1565 500 H1588" stroke="#7186c4" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="50" y="845" width="1820" height="116" rx="16" fill="#101620" stroke="#252f42"/>
+  <text x="82" y="891" class="tag">PROVENANCE AND SAFETY</text>
+  <text x="82" y="928" class="body">Synthetic data only · PostgreSQL-backed local prototype · source evidence and human decisions are preserved · no external data integrations</text>
+</svg>

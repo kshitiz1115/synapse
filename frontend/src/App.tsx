@@ -15,7 +15,7 @@ import {
 import '@xyflow/react/dist/style.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-type Section = 'Overview' | 'Customer intelligence' | 'Knowledge graph' | 'Territory intelligence' | 'Lead discovery' | 'Next-need prediction' | 'Data & resolution'
+type Section = 'Overview' | 'Field account brief' | 'Customer intelligence' | 'Knowledge graph' | 'Territory intelligence' | 'Lead discovery' | 'Next-need prediction' | 'Data & resolution'
 type Company = {
   id: number; name: string; industry: string; city: string; district: string; pincode: string
   annual_revenue: number; is_prospect: boolean; gstin: string | null; email: string | null
@@ -80,6 +80,7 @@ const currentDate = () => new Date().toLocaleDateString('en-IN', {
 
 const navigation: { name: Section; icon: typeof Activity; section?: string }[] = [
   { name: 'Overview', icon: Layers3, section: 'WORKSPACE' },
+  { name: 'Field account brief', icon: Target },
   { name: 'Customer intelligence', icon: Building2 },
   { name: 'Knowledge graph', icon: Network },
   { name: 'Territory intelligence', icon: MapPin, section: 'GROWTH' },
@@ -135,6 +136,7 @@ function App() {
         </header>
         <div className="page-content">
           {active === 'Overview' && <Dashboard />}
+          {active === 'Field account brief' && <FieldBrief />}
           {active === 'Customer intelligence' && <Customers />}
           {active === 'Knowledge graph' && <KnowledgeGraph />}
           {active === 'Territory intelligence' && <Territories />}
@@ -294,6 +296,126 @@ function Customers() {
       </section>
     </div>}</LoadState>
   </>
+}
+
+type FieldBriefDetail = {
+  company: Company
+  identity_summary: { record_count: number; locations: string[]; resolved: boolean }
+  identity_records: Company[]
+  identity_conflicts: {
+    status: string
+    confidence: number
+    left_company: Company | null
+    right_company: Company | null
+    contradictions: string[]
+  }[]
+  people: {
+    id: number; name: string; title: string; email: string | null; phone: string | null
+    source: string; source_record_id: string; confidence: number
+  }[]
+  orders: {
+    id: number; product: string; category: string; quantity: number; total: number
+    ordered_at: string; source_record_id: string
+  }[]
+  activity: { event_type: string; detail: string; occurred_at: string; source_record_id: string }[]
+  recommendations: { product: string; category: string; reason: string; evidence: string[]; score: number }[]
+  evidence: {
+    type: string; value: string; source: string; source_record_id: string; confidence: number
+    observed_at: string; updated_at: string; classification: string; contradictions: string[]
+  }[]
+}
+
+function FieldBrief() {
+  const [search, setSearch] = useState('Apex Robotics')
+  const params = new URLSearchParams({ q: search, limit: '30', offset: '0' })
+  const results = useApi<{ items: Company[]; total: number }>(`/api/companies?${params}`)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!selectedId && !results.loading && search === 'Apex Robotics' && results.data) {
+      const demoCustomer = results.data.items.find(company => company.name === 'Apex Robotics Pvt Ltd')
+      if (demoCustomer) setSelectedId(demoCustomer.id)
+    }
+  }, [selectedId, search, results.loading, results.data])
+  const detail = useApi<FieldBriefDetail>(selectedId ? `/api/companies/${selectedId}` : '')
+
+  return <>
+    <PageTitle eyebrow="FIELD SALES · MEETING PREPARATION" title="Field account brief" description="A single, evidence-backed account view for preparing before a customer meeting." />
+    <div className="field-brief-controls panel">
+      <label htmlFor="field-brief-search">SEARCH BY NAME, GSTIN, EMAIL OR PHONE</label>
+      <div className="field-brief-search"><Search size={17} /><input id="field-brief-search" value={search} onChange={event => { setSearch(event.target.value); setSelectedId(null) }} placeholder="Search a company or identifier…" /></div>
+      <label htmlFor="field-brief-account">SELECT ACCOUNT · {results.data?.total ?? '…'} MATCHES</label>
+      <select id="field-brief-account" className="select-control" value={selectedId ?? ''} disabled={results.loading} onChange={event => setSelectedId(event.target.value ? Number(event.target.value) : null)}>
+        <option value="">Choose an account</option>
+        {results.data?.items.map(company => <option value={company.id} key={company.id}>{company.name} · {company.city} · {company.is_prospect ? 'Prospect' : 'Customer'}</option>)}
+      </select>
+      {results.data && !results.data.items.length && <span className="field-brief-unknown">No account matches this search.</span>}
+    </div>
+    <LoadState loading={results.loading} error={results.error}>
+      {!results.data?.items.length && <div className="panel empty-state">Search for a company to prepare its account brief.</div>}
+    </LoadState>
+    {selectedId && <LoadState loading={detail.loading} error={detail.error}>{detail.data && <FieldBriefCard detail={detail.data} />}</LoadState>}
+  </>
+}
+
+function FieldBriefCard({ detail }: { detail: FieldBriefDetail }) {
+  const { company, identity_summary: identity } = detail
+  const identityRecordIds = new Set(detail.identity_records.map(record => record.id))
+  const approvedMatch = detail.identity_conflicts.find(review =>
+    review.status === 'approved'
+    && review.left_company !== null
+    && review.right_company !== null
+    && identityRecordIds.has(review.left_company.id)
+    && identityRecordIds.has(review.right_company.id),
+  )
+  const recommendation = detail.recommendations[0]
+  const suggestedAction = recommendation
+    ? `Ask whether ${recommendation.product} is part of the account’s upcoming plans. This is a predicted signal, not confirmed demand.`
+    : 'Unknown — there is not enough purchase or interaction evidence for a supported next action.'
+
+  return <section className="field-brief panel" aria-label={`Field account brief for ${company.name}`}>
+    <header className="field-brief-heading">
+      <div className="company-logo large">{company.name.slice(0, 1)}</div>
+      <div><span className="demo-dataset-badge">DEMO DATASET · SYNTHETIC</span><h2>{company.name}</h2><p>{company.industry || 'Industry unknown'} · {company.city || 'Location unknown'}, India · {company.is_prospect ? 'Prospect' : 'Customer'}</p></div>
+    </header>
+    <div className="field-brief-identity">
+      <div><span>IDENTITY</span><b>{identity.resolved ? 'Resolved source group' : 'Single source record'}</b><small>{identity.record_count} preserved source record{identity.record_count === 1 ? '' : 's'} · {company.identity_group}</small></div>
+      <div><span>RESOLUTION CONFIDENCE</span><b>{approvedMatch ? `${Math.round(approvedMatch.confidence * 100)}% rule score` : 'Unknown'}</b><small>{approvedMatch ? 'Human-approved; original score is heuristic, not a probability.' : 'No linked approved match score is available.'}</small></div>
+    </div>
+    <div className="field-brief-grid">
+      <section className="field-brief-card">
+        <h3><Users size={15} /> Important contacts</h3>
+        {detail.people.length ? detail.people.slice(0, 3).map(person => <div className="field-brief-row" key={person.id}><b>{person.name} · {person.title || 'Role unknown'}</b><div className="field-brief-contact-actions">{person.phone ? <a href={`tel:${person.phone.replace(/[^\d+]/g, '')}`}>Call {person.phone}</a> : <span>Phone unknown</span>}{person.email ? <a href={`mailto:${person.email}`}>Email</a> : <span>Email unknown</span>}</div><small>{person.source} · {person.source_record_id} · source confidence {Math.round(person.confidence * 100)}%</small></div>) : <p className="field-brief-unknown">Unknown — no contact records are linked to this account.</p>}
+      </section>
+      <section className="field-brief-card">
+        <h3><MapPin size={15} /> Locations</h3>
+        {identity.locations.length ? identity.locations.map(location => <div className="field-brief-row" key={location}><b>{location}</b><span>{detail.identity_records.find(record => `${record.city}, ${record.pincode}` === location)?.address || 'Street address unknown'}</span></div>) : <p className="field-brief-unknown">Unknown — no location evidence is linked.</p>}
+      </section>
+      <section className="field-brief-card">
+        <h3><Boxes size={15} /> Recent purchases</h3>
+        {detail.orders.length ? detail.orders.slice(0, 3).map(order => <div className="field-brief-row" key={order.id}><b>{order.product} · {order.quantity} units</b><span>{order.category} · {new Date(order.ordered_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span><small>Observed synthetic order · {order.source_record_id}</small></div>) : <p className="field-brief-unknown">Unknown — no purchase history is linked.</p>}
+      </section>
+      <section className="field-brief-card">
+        <h3><Activity size={15} /> Recent interactions</h3>
+        {detail.activity.length ? detail.activity.slice(0, 3).map((item, index) => <div className="field-brief-row" key={`${item.source_record_id}-${index}`}><b>{item.event_type}</b><span>{item.detail}</span><small>Observed synthetic interaction · {item.source_record_id}</small></div>) : <p className="field-brief-unknown">Unknown — no interaction history is linked.</p>}
+      </section>
+      <section className="field-brief-card">
+        <h3><Sparkles size={15} /> Product interests</h3>
+        {detail.recommendations.length ? detail.recommendations.slice(0, 3).map(item => <div className="field-brief-row" key={item.product}><b>{item.product} · {Math.round(item.score * 100)}% heuristic rank</b><span>{item.reason}</span><small>Predicted, not confirmed · {item.evidence.join(' · ') || 'Supporting source unknown'}</small></div>) : <p className="field-brief-unknown">Unknown — insufficient evidence for a product-interest signal.</p>}
+      </section>
+      <section className="field-brief-card field-brief-action">
+        <h3><Target size={15} /> Suggested next action</h3>
+        <p>{suggestedAction}</p>
+        {recommendation && <small>Why: {recommendation.reason} · Evidence: {recommendation.evidence.join(' · ') || 'Unknown'}</small>}
+      </section>
+    </div>
+    <details className="field-brief-evidence">
+      <summary><ShieldCheck size={16} /> Supporting evidence and provenance · {detail.evidence.length} records</summary>
+      {detail.evidence.length ? detail.evidence.map((item, index) => <div className="field-brief-row" key={`${item.source_record_id}-${index}`}>
+        <b>{item.type.replace(/_/g, ' ')} · {item.classification}</b><span>{item.value || 'Unknown'} · {item.source} · {item.source_record_id}</span>
+        <small>Observed {new Date(item.observed_at).toLocaleString('en-IN')} · updated {new Date(item.updated_at).toLocaleString('en-IN')} · source confidence {Math.round(item.confidence * 100)}%{item.contradictions.length ? ` · Contradictions: ${item.contradictions.join(', ')}` : ''}</small>
+      </div>) : <p className="field-brief-unknown">Unknown — no claim evidence is linked to this account.</p>}
+    </details>
+  </section>
 }
 
 function CompanyProfile({ detail }: { detail: any }) {
@@ -489,7 +611,7 @@ function LeadDiscovery() {
       <div className="lead-card-top"><div className="company-logo">{lead.name.slice(0, 1)}</div><span className="lead-rank">#{String(index + 1).padStart(2, '0')}</span></div>
       <h3>{lead.name}</h3><span className="lead-industry">{lead.industry}</span><div className="lead-location"><MapPin size={13} />{lead.city} · {lead.pincode}</div>
       <div className="lead-score-line"><span>Heuristic ranking score</span><b>{Math.round(lead.score * 100)}%</b></div><div className="score-bar"><i style={{ width: `${lead.score * 100}%` }} /></div>
-      {selected === lead.id && <div className="lead-evidence"><span>WHY THIS RANKING?</span><p><Check size={13} />Reference customer: {lead.reference_company || 'none'}.</p><p><Check size={13} />Profile similarity component: {Math.round(lead.score_components.profile_similarity * 100)}%; bounded reference-revenue adjustment: {Math.round(lead.score_components.reference_revenue_bonus * 100)} points.</p>{lead.evidence.map((item: string) => <p key={item}><Check size={13} />{item}</p>)}<span className="inferred-label">INFERRED · SYNTHETIC REFERENCE DATA · NOT A PROBABILITY</span></div>}
+      {selected === lead.id && <div className="lead-evidence"><span>WHY THIS RANKING?</span><p><Check size={13} />Reference customer: {lead.reference_company || 'none'}.</p><p><Check size={13} />Source records: prospect {lead.source_record_id || 'Unknown'} · reference {lead.reference_source_record_id || 'Unknown'}.</p><p><Check size={13} />Profile similarity component: {Math.round(lead.score_components.profile_similarity * 100)}%; bounded reference-revenue adjustment: {Math.round(lead.score_components.reference_revenue_bonus * 100)} points.</p>{lead.evidence.map((item: string) => <p key={item}><Check size={13} />{item}</p>)}<span className="inferred-label">INFERRED · SYNTHETIC REFERENCE DATA · NOT A PROBABILITY</span></div>}
       <div className="lead-card-foot"><span>Prospect · click for ranking evidence</span><Target size={14} /></div>
     </button>)}</div>}</LoadState>
   </>

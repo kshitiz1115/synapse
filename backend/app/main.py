@@ -813,6 +813,14 @@ def leads(
         .order_by(Company.name, Company.id).limit(limit).offset(offset)
     ).all()
     records = [*customers, *prospects]
+    source_record_ids: dict[int, str] = {}
+    source_records = db.execute(
+        select(ImportRecord.company_id, ImportRecord.source_record_id)
+        .where(ImportRecord.company_id.in_([company.id for company in records]))
+        .order_by(ImportRecord.imported_at.desc(), ImportRecord.id.desc())
+    ).all()
+    for company_id, source_record_id in source_records:
+        source_record_ids.setdefault(company_id, source_record_id)
     feature_rows = [
         {
             f"industry:{company.industry}": 1.0,
@@ -862,6 +870,8 @@ def leads(
             "matching_fields": matching_fields,
             "reference_company": anchor.name if anchor else None,
             "reference_company_id": anchor.id if anchor else None,
+            "source_record_id": source_record_ids.get(prospect.id),
+            "reference_source_record_id": source_record_ids.get(anchor.id) if anchor else None,
             "evidence": evidence,
             "classification": "Inferred",
         })

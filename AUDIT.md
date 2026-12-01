@@ -156,3 +156,61 @@ Open `http://127.0.0.1:5173`. For a fresh install or a PostgreSQL server on port
 3. Knowledge graph: select a company, filter people, and inspect a relationship’s source record and confidence.
 4. Territory intelligence: filter to Pune or a PIN code and explain the 8%-of-synthetic-revenue estimate.
 5. Lead discovery and Data & resolution: open a prospect explanation, run the scan, review a conflicting GSTIN, choose keep-separate or explicitly acknowledge the conflict before approval, and view the audit trail.
+
+## Phase 4 final release verification
+
+### GitHub-first source and test results
+
+- Audited GitHub `main` at `4bb2ab11e579c1731cf97be0acb01c8144867a4c`. The local branch was based on that commit and matched `origin/main` during the source-of-truth check; this phase's code and screenshots are local, uncommitted changes.
+- Backend: `backend\.venv\Scripts\python.exe -m pytest -q` passed **28 tests** against a disposable, freshly seeded PostgreSQL database. One upstream Starlette/AnyIO deprecation warning remains. Running the same suite against the already-reviewed live demo database encounters four baseline-state assertions because that database now contains real review audit rows and the Apex candidate is no longer pending; the live review history was preserved.
+- Entity-resolution evaluation: `backend\.venv\Scripts\python.exe -m app.evaluate_resolution` evaluated **20 constructed synthetic pairs** (16 positive, 4 negative): precision, recall, and F1 **1.0000**; false-merge and false-split rates **0.0000**. This is not a production benchmark.
+- Frontend: `npm run build` passed, including the TypeScript project check and Vite production build.
+- Live PostgreSQL API: health, dashboard, company search/detail, graph, Pune territory filter, leads, predictions, imported records, resolutions, and review audit returned successful responses. Missing company returned **404**; malformed PIN filter returned **422**; dashboard export returned **200** with JSON attachment headers.
+- Live seed and relational integrity: the isolated backend suite exercised deterministic seeding, idempotency, foreign keys, review approval/rejection, and scan behavior on fresh PostgreSQL data.
+
+### Feature verification
+
+| Feature | Actual implementation and verification | Test result | Remaining issue |
+|---|---|---|---|
+| Overview dashboard | PostgreSQL-backed counts, order-value and industry charts, recent synthetic activity, Apex demo journey, JSON export. | Browser verified; export and dashboard APIs returned 200. Current live counts: 124 companies, 107 identity groups, 2 pending reviews, 16 prospects, 343 orders. | All source data is synthetic. |
+| Field Account Brief | Search by company name, GSTIN, email, or phone; single-page account preparation with identity state, linked approved-match heuristic score or explicit Unknown, contacts with `tel:`/`mailto:` actions, locations, purchases, interactions, predicted product interests, suggested action, and expandable claim provenance. | Browser-rendered at 375px, 390px, and 430px with no horizontal overflow. Verified contact links, account data, four evidence rows, and expandable evidence details. | Uses the existing profile API; values and inferred actions remain synthetic, and the page is vertically scrollable on phones. |
+| Customer intelligence | Name/GSTIN/email/phone search; city/industry filters; profile aggregates orders, contacts, evidence, recommendations, review conflicts, and timeline. | Browser search returned two Apex fragments plus the separate similar company. After approval, profile showed 2 retained source records, 3 orders, 2 contacts, evidence, and decision history. | An explicitly approved identity with conflicting GSTIN/phone is a human override, not external verification. |
+| Knowledge graph | Backend-derived company/person/location/order/product nodes and relationship evidence; node-type filters, zoom/pan controls, and relationship inspector. | Browser showed 12 nodes and 11 edges. The resolved-identity edge displayed its human-approval evidence, source record, and 30% rule score. | Graph is a selected-company subgraph; confidence is not calibrated probability. |
+| Territory intelligence | City, district, PIN, and industry filters; ranking by observed synthetic activity and account count; potential formula disclosed. | Browser city-filtered to Pune: 14 customer accounts in 5 clusters; the 8%-of-synthetic-revenue explanation was visible. | Potential is not real market size. |
+| Lead discovery | Prospect-only ranking against a selectable existing-customer reference, with similarity components and evidence. | Browser ranked Apex Industrial Automation first at 93% against Apex Robotics and showed matching industry/location evidence. | Similarity rank is a heuristic, not a trained probability. |
+| Next-need prediction | Purchase affinity plus browsing/interaction evidence, supporting record IDs, and explicit predicted/not-confirmed labels. | Browser showed Warehouse scanner at 90% rank for Apex Robotics with peer-purchase and synthetic browsing evidence. | Ranking is heuristic; it does not establish customer intent. |
+| Data and resolution centre | Imported-source records, candidate scan, matching signals, conflicts, approve/reject controls, and audit tab. Signal contributions are now explicitly identified as pre-cap when conflicting GSTIN values cap the final score at 30%. | Browser verified a real approval and two rejections; the pending count refreshed after decisions and success feedback appeared. | Current queue is changed by the recorded review decisions; a fresh database is needed to replay the original Apex-pending state. |
+| Evidence provenance | Source, source record ID, observed/updated timestamps, source confidence, contradiction details, and timeline classifications appear on profiles and graph links. | Browser verified Apex claim provenance and review evidence before and after the decision. | All provenance refers to synthetic local records. |
+| Human review | Conflicting-GSTIN approval requires explicit acknowledgement; completed decisions are immutable and append an audit row; rejection keeps identity groups separate. | Apex review `1779` was approved through the UI after acknowledgement; two other candidates were rejected. The API persisted decisions and audit history. | Review actor is the demo label `local-demo`; the app has no authentication. |
+| Database and API integration | FastAPI/SQLAlchemy use configured PostgreSQL; bounded query inputs, pagination, sanitized health response, and JSON export. | Live PostgreSQL health reported `ok`; key endpoints, 404/422 validation, export, and isolated integration tests passed. | No authentication, migrations, external ingestion, or production operations hardening. |
+
+### Live review state and demonstration workflow
+
+- The complete browser workflow was exercised with live API data: dashboard → Apex search → inspect the two conflicting source records and the distinct similar company → inspect 30% rule score/signals/contradictions → explicitly acknowledge and approve → verify the two-source customer profile → inspect graph relationship evidence → rank the synthetic prospect → inspect the next-need recommendation and evidence.
+- The Apex decision is persisted in the configured local demo database: review `1779` is approved by `local-demo`, with its contradictory GSTIN and phone evidence retained and its original company rows preserved. Two clearly distinct synthetic candidate pairs were also rejected to verify the keep-separate flow. The current database therefore has two pending reviews and three audit decisions.
+- Review decisions are immutable. Running `python -m app.seed` against this database does not reset those decisions. To rehearse the Apex candidate in its initial pending state, use a fresh PostgreSQL database and seed it before the demonstration.
+- The knowledge-graph attribution is displayed rather than hidden; no React Flow Pro attribution warning appeared after this adjustment.
+
+### Genuine browser screenshots
+
+Captured from the running local application and saved under `presentation/screenshots/`:
+
+- [Dashboard](./presentation/screenshots/01_dashboard.png)
+- [Customer profile](./presentation/screenshots/02_customer_profile.png)
+- [Resolution centre](./presentation/screenshots/03_resolution_centre.png)
+- [Knowledge graph](./presentation/screenshots/04_knowledge_graph.png)
+- [Lead discovery](./presentation/screenshots/05_lead_discovery.png)
+- [Next-need prediction](./presentation/screenshots/06_next_need.png)
+
+The six-slide [CodeRed presentation](./presentation/SYNAPSE_CodeRed_Final.pptx) and [architecture diagram](./presentation/SYNAPSE_Architecture.svg) were subsequently created from the original template and actual application implementation. See the Phase 4 preparation handoff for its slide and screenshot validation.
+
+## Final release checks — 2026-12-02
+
+- Read-only API smoke checks returned **200** for health, dashboard/export, companies, graph, territory, leads, predictions, imported records, resolutions, review audit, and the demo scenario. Health reported PostgreSQL and synthetic data. The persistent demo database was not reset or mutated during these checks.
+- Re-ran the complete backend suite on a disposable PostgreSQL database: **28 passed**, one upstream Starlette/AnyIO deprecation warning. The disposable database was dropped after testing.
+- `npm run build` passed with TypeScript and Vite production output.
+- Rechecked four PS-1 workflows in the browser: mobile Field Account Brief; dashboard industry segments and filtered Pune territory results; prospect ranking with source-record IDs; and next-need ranking with supporting synthetic purchase/interaction record IDs. The resolution queue and all primary navigation modules also rendered.
+- At CSS viewport widths **375px**, **390px**, and **430px**, the document had no horizontal overflow. Field Account Brief showed the expected Apex account, linked contacts, three orders, one interaction, three recommendations, and four expandable provenance rows. `tel:` and `mailto:` links were present with valid target values.
+- GSTIN search selected the matching Apex record. Selecting the distinct Apex Robotics Components company displayed **Unknown** resolution confidence and explicit Unknown states for absent purchase and interaction history.
+- Browser console errors and failed network requests: **none observed** during the navigation and interaction checks. Core pages and bundled application assets loaded.
+- No government or commercial data integration is present. The displayed records and evidence are synthetic demo data.
