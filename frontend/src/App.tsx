@@ -1,0 +1,618 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  Activity, BadgeIndianRupee, Boxes, Building2,
+  Check, CircleDot, Clock3, Database, Download,
+  Eye, GitBranch, Layers3, MapPin, Menu, Network, PackageSearch, Search, ShieldCheck,
+  Sparkles, Target, Users, X, Zap,
+} from 'lucide-react'
+import {
+  Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
+  Tooltip, XAxis, YAxis,
+} from 'recharts'
+import {
+  Background, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, type Node,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+type Section = 'Overview' | 'Customer intelligence' | 'Knowledge graph' | 'Territory intelligence' | 'Lead discovery' | 'Next-need prediction' | 'Data & resolution'
+type Company = {
+  id: number; name: string; industry: string; city: string; district: string; pincode: string
+  annual_revenue: number; is_prospect: boolean; gstin: string | null; email: string | null
+  phone: string | null; address: string; source: string; identity_group: string; dataset_label?: string
+}
+type ApiResult<T> = { data: T | null; loading: boolean; error: string | null; reload: () => void }
+type DashboardData = {
+  metrics: Record<string, number>
+  segments: { name: string; value: number }[]
+  revenue_trend: { month: string; revenue: number }[]
+  recent_activity: { id: number; company: string; city: string; event: string; detail: string; date: string; source_record_id: string }[]
+  synthetic_data: boolean
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers)
+  if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+  })
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`
+    try {
+      const body = await response.json()
+      message = body.detail || message
+    } catch { /* Response may not include JSON. */ }
+    throw new Error(message)
+  }
+  return response.json() as Promise<T>
+}
+
+function useApi<T>(path: string): ApiResult<T> {
+  const [data, setData] = useState<T | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    let active = true
+    setError(null)
+    if (!path) {
+      setData(null)
+      setLoading(false)
+      return () => { active = false }
+    }
+    setLoading(true)
+    request<T>(path).then(value => {
+      if (active) setData(value)
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Unexpected API error')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [path, version])
+  return { data, loading, error, reload: () => setVersion(value => value + 1) }
+}
+
+const currentDate = () => new Date().toLocaleDateString('en-IN', {
+  weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+})
+
+const navigation: { name: Section; icon: typeof Activity; section?: string }[] = [
+  { name: 'Overview', icon: Layers3, section: 'WORKSPACE' },
+  { name: 'Customer intelligence', icon: Building2 },
+  { name: 'Knowledge graph', icon: Network },
+  { name: 'Territory intelligence', icon: MapPin, section: 'GROWTH' },
+  { name: 'Lead discovery', icon: Target },
+  { name: 'Next-need prediction', icon: Sparkles },
+  { name: 'Data & resolution', icon: GitBranch, section: 'DATA QUALITY' },
+]
+
+function navigateTo(section: Section) {
+  window.dispatchEvent(new CustomEvent('synapse-nav', { detail: section }))
+}
+
+function App() {
+  const [active, setActive] = useState<Section>('Overview')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  useEffect(() => {
+    const handleNavigation = (event: Event) => setActive((event as CustomEvent<Section>).detail)
+    window.addEventListener('synapse-nav', handleNavigation)
+    return () => window.removeEventListener('synapse-nav', handleNavigation)
+  }, [])
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark"><Network size={20} strokeWidth={2.2} /></div>
+          <span>SYNAPSE</span><span className="brand-beta">BETA</span>
+          <button className="mobile-close" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X size={18} /></button>
+        </div>
+        <div className="workspace-switch"><div className="workspace-avatar">S</div><div><b>SYNAPSE Demo</b><small>Local synthetic workspace</small></div></div>
+        <nav className="navigation">
+          {navigation.map((item, index) => <div key={item.name}>
+            {item.section && <div className="nav-section">{item.section}</div>}
+            <button className={`nav-item ${active === item.name ? 'active' : ''}`} onClick={() => { setActive(item.name); setSidebarOpen(false) }}>
+              <item.icon size={17} strokeWidth={1.8} /><span>{item.name}</span>
+              {active === item.name && <span className="nav-active-mark" />}
+            </button>
+          </div>)}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="data-status"><span className="status-live" /><span>Synthetic demo dataset</span><span className="info-dot">i</span></div>
+          <div className="profile"><div className="profile-avatar">D</div><div><b>Demo operator</b><small>Local demo · no authentication</small></div></div>
+        </div>
+      </aside>
+      {sidebarOpen && <button className="mobile-scrim" onClick={() => setSidebarOpen(false)} aria-label="Close navigation" />}
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
+          <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><b>{active}</b></div>
+          <div className="topbar-right">
+            <span className="topbar-date">{currentDate()}</span>
+            <span className="synthetic-topbar-label">DEMO DATASET · SYNTHETIC</span>
+          </div>
+        </header>
+        <div className="page-content">
+          {active === 'Overview' && <Dashboard />}
+          {active === 'Customer intelligence' && <Customers />}
+          {active === 'Knowledge graph' && <KnowledgeGraph />}
+          {active === 'Territory intelligence' && <Territories />}
+          {active === 'Lead discovery' && <LeadDiscovery />}
+          {active === 'Next-need prediction' && <NextNeed />}
+          {active === 'Data & resolution' && <Resolution />}
+          <footer className="page-footer"><span>SYNAPSE INTELLIGENCE · PRIVATE PREVIEW</span><span>All records shown are synthetic demo data</span></footer>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function PageTitle({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
+  return <div className="page-title-row"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>
+}
+
+function LoadState({ loading, error, children }: { loading: boolean; error: string | null; children: ReactNode }) {
+  if (loading) return <div className="panel-state"><span className="spinner" />Connecting to SYNAPSE data services…</div>
+  if (error) return <div className="error-state"><Database size={20} /><div><b>Couldn’t load live data</b><p>{error}</p><small>Start PostgreSQL, seed the database, and confirm the API is running.</small></div></div>
+  return <>{children}</>
+}
+
+const chartColors = ['#9b8cff', '#59b8ff', '#39d6bb', '#f4b65d', '#fb7c8b', '#7586a9', '#68cb83', '#dc83ef']
+const money = (value: number) => `₹${(value / 1_000_000).toFixed(1)}M`
+const comma = (value: number) => new Intl.NumberFormat('en-IN').format(value)
+
+function Dashboard() {
+  const { data, loading, error } = useApi<DashboardData>('/api/dashboard')
+  const scenario = useApi<any>('/api/demo/scenario')
+  const metrics = data?.metrics
+  const cards = [
+    { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'purple', note: 'Synthetic imported records' },
+    { label: 'Resolved identities', value: metrics?.resolved_identities, icon: ShieldCheck, tone: 'blue', note: 'Distinct identity groups' },
+    { label: 'Potential duplicates', value: metrics?.potential_duplicates, icon: GitBranch, tone: 'amber', note: 'Awaiting analyst review' },
+    { label: 'Leads discovered', value: metrics?.leads_discovered, icon: Target, tone: 'green', note: 'Synthetic prospect records' },
+  ]
+  return <>
+    <PageTitle eyebrow={currentDate().toUpperCase()} title="Business overview" description="A unified view of your customer universe, identity health, and growth signals."
+      action={<a className="button secondary" href={`${API_URL}/api/dashboard/export`}><Download size={15} /> Export JSON</a>} />
+    <LoadState loading={loading} error={error}>
+      {data && <>
+        <div className="metric-grid">{cards.map(card => <div className="metric-card" key={card.label}>
+          <div className="metric-top"><span>{card.label}</span><div className={`metric-icon ${card.tone}`}><card.icon size={17} /></div></div>
+          <div className="metric-value">{card.value?.toLocaleString('en-IN') ?? '—'}</div>
+          <div className="metric-bottom"><span>{card.note}</span></div>
+        </div>)}</div>
+        <section className="panel demo-journey">
+          <div className="demo-journey-copy">
+            <span className="demo-dataset-badge"><Database size={12} /> DEMO DATASET</span>
+            <h2>{scenario.data?.scenario || 'Apex Robotics identity-resolution journey'}</h2>
+            <p>{scenario.loading ? 'Loading the seeded scenario…' : scenario.error || 'Follow the synthetic source records from conflicting match signals through human review to evidence-backed account intelligence.'}</p>
+            {scenario.data && <div className="demo-record-summary">
+              <span>{scenario.data.fragment_records.length} fragmented records</span>
+              <span>{scenario.data.similar_but_distinct_company.name} · similar, separate business</span>
+              <span>Prospect: {scenario.data.prospect.name}</span>
+            </div>}
+          </div>
+          <div className="demo-journey-steps">
+            <button onClick={() => navigateTo('Customer intelligence')}><b>01</b><span>Inspect records</span></button>
+            <button onClick={() => navigateTo('Data & resolution')}><b>02</b><span>Resolve identity</span></button>
+            <button onClick={() => navigateTo('Knowledge graph')}><b>03</b><span>Explore evidence</span></button>
+            <button onClick={() => navigateTo('Lead discovery')}><b>04</b><span>Rank prospects</span></button>
+            <button onClick={() => navigateTo('Next-need prediction')}><b>05</b><span>Predict next need</span></button>
+          </div>
+        </section>
+        <div className="overview-grid">
+          <section className="panel revenue-panel">
+            <div className="panel-heading"><div><div className="eyebrow">COMMERCIAL SIGNAL</div><h2>Customer order value</h2></div><span className="chart-period"><span className="status-live" /> Last 12 months</span></div>
+            <div className="chart-legend"><span><i className="legend-dot blue-dot" /> Synthetic order value</span><span className="chart-annotation">Synthetic order ledger</span></div>
+            <div className="revenue-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data.revenue_trend} margin={{ top: 12, right: 6, left: -15, bottom: 0 }}>
+              <defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6487ff" stopOpacity={0.28} /><stop offset="94%" stopColor="#6487ff" stopOpacity={0} /></linearGradient></defs>
+              <CartesianGrid stroke="#252b38" vertical={false} />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#778199', fontSize: 11 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#778199', fontSize: 11 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}m`} />
+              <Tooltip contentStyle={{ background: '#171b25', border: '1px solid #2a3040', borderRadius: 9, color: '#edf0f7' }} formatter={(value: number) => [`₹${comma(value)}`, 'Order value']} />
+              <Area type="monotone" dataKey="revenue" stroke="#6989ff" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 4, fill: '#a69bff' }} />
+            </AreaChart></ResponsiveContainer></div>
+          </section>
+          <section className="panel segments-panel">
+            <div className="panel-heading"><div><div className="eyebrow">CUSTOMER UNIVERSE</div><h2>Industry mix</h2></div><span className="small-tag">{data.segments.length} INDUSTRIES</span></div>
+            <div className="segment-chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data.segments} dataKey="value" nameKey="name" innerRadius={61} outerRadius={83} paddingAngle={3} stroke="none">
+              {data.segments.map((_, index) => <Cell key={index} fill={chartColors[index % chartColors.length]} />)}
+            </Pie><Tooltip contentStyle={{ background: '#171b25', border: '1px solid #2a3040', borderRadius: 9, color: '#edf0f7' }} /></PieChart></ResponsiveContainer>
+              <div className="donut-center"><b>{data.segments.reduce((sum, item) => sum + item.value, 0)}</b><span>ACCOUNTS</span></div>
+            </div>
+            <div className="segment-legend">{data.segments.slice(0, 5).map((segment, index) => <div key={segment.name}><span><i style={{ background: chartColors[index % chartColors.length] }} />{segment.name}</span><b>{segment.value}</b></div>)}</div>
+          </section>
+        </div>
+        <section className="panel activity-panel">
+          <div className="panel-heading"><div><div className="eyebrow">SIGNALS ACROSS YOUR UNIVERSE</div><h2>Recent activity</h2></div><span className="small-tag">{data.recent_activity.length} LATEST EVENTS</span></div>
+          <div className="activity-list">{data.recent_activity.map((item, index) => {
+            const ActivityIcon = [Eye, PackageSearch, Sparkles, Activity][index % 4]
+            return <div className="activity-row" key={item.id}>
+              <div className={`activity-glyph glyph-${index % 4}`}><ActivityIcon size={15} /></div>
+              <div className="activity-company"><b>{item.company}</b><span>{item.detail}</span></div>
+              <div className="activity-type">{item.event}</div><div className="activity-city"><MapPin size={13} />{item.city}</div>
+              <div className="activity-time"><Clock3 size={13} />{new Date(item.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</div>
+            </div>
+          })}</div>
+        </section>
+      </>}
+    </LoadState>
+  </>
+}
+
+function Customers() {
+  const [search, setSearch] = useState('Apex Robotics')
+  const [city, setCity] = useState('')
+  const [industry, setIndustry] = useState('')
+  const [offset, setOffset] = useState(0)
+  const scenario = useApi<any>('/api/demo/scenario')
+  const params = new URLSearchParams({
+    q: search, city, industry, limit: '30', offset: String(offset),
+  })
+  const results = useApi<{ items: Company[]; count: number; total: number; limit: number; offset: number }>(`/api/companies?${params}`)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!selectedId && scenario.data?.customer?.id) setSelectedId(scenario.data.customer.id)
+  }, [selectedId, scenario.data])
+  const detail = useApi<any>(selectedId ? `/api/companies/${selectedId}` : '')
+  const updateFilter = (setter: (value: string) => void, value: string) => {
+    setter(value)
+    setOffset(0)
+  }
+  const clearFilters = () => {
+    setSearch('')
+    setCity('')
+    setIndustry('')
+    setOffset(0)
+  }
+  return <>
+    <PageTitle eyebrow="IDENTITY RESOLUTION · CUSTOMER 360" title="Customer intelligence" description="Search across names, GSTINs, email, and phone to explore unified business profiles." />
+    <div className="scenario-banner"><span className="demo-dataset-badge"><Database size={12} /> DEMO DATASET</span><span>Start with Apex Robotics. Compare its two source records with a similarly named but distinct company.</span></div>
+    <div className="search-bar"><Search size={17} /><input value={search} onChange={event => updateFilter(setSearch, event.target.value)} placeholder="Search company, GSTIN, email or phone…" /></div>
+    <div className="filter-toolbar customer-filters">
+      <label><span>CITY</span><input value={city} onChange={event => updateFilter(setCity, event.target.value)} placeholder="Filter city…" /></label>
+      <label><span>INDUSTRY</span><input value={industry} onChange={event => updateFilter(setIndustry, event.target.value)} placeholder="Filter industry…" /></label>
+      <button className="button secondary" onClick={clearFilters}>Clear filters</button>
+    </div>
+    <LoadState loading={results.loading} error={results.error}>{results.data && <div className="customer-layout">
+      <section className="panel company-list"><div className="table-heading"><div><h2>Business records</h2><p>Showing {results.data.count} of {results.data.total} matching synthetic records</p></div><span className="small-tag">{results.data.total} RECORDS</span></div>
+        {results.data.items.map(company => <button key={company.id} className={`company-list-row ${selectedId === company.id ? 'selected' : ''}`} onClick={() => setSelectedId(company.id)}>
+          <div className="company-logo">{company.name.slice(0, 1)}</div><div className="company-primary"><b>{company.name}</b><span>{company.industry} · {company.city}</span></div>
+          <span className={`record-status ${company.is_prospect ? 'prospect' : 'verified'}`}>{company.is_prospect ? 'PROSPECT' : company.dataset_label === 'Demo Dataset' ? 'DEMO' : 'COMPANY'}</span>
+        </button>)}
+        {!results.data.items.length && <div className="empty-state">No company records match this search.</div>}
+        {results.data.total > 30 && <div className="list-pagination">
+          <button className="button secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 30))}>Previous</button>
+          <span>{offset + 1}–{Math.min(offset + results.data.count, results.data.total)} of {results.data.total}</span>
+          <button className="button secondary" disabled={offset + results.data.count >= results.data.total} onClick={() => setOffset(offset + 30)}>Next</button>
+        </div>}
+      </section>
+      <section className="panel profile-panel">
+        {!selectedId && <div className="empty-profile"><Building2 size={26} /><b>Select a business record</b><span>Unified profile details, evidence, and buying signals appear here.</span></div>}
+        {selectedId && <LoadState loading={detail.loading} error={detail.error}>{detail.data && <CompanyProfile detail={detail.data} />}</LoadState>}
+      </section>
+    </div>}</LoadState>
+  </>
+}
+
+function CompanyProfile({ detail }: { detail: any }) {
+  const company: Company = detail.company
+  const registryEvidence = detail.evidence.find((item: any) => item.type === 'registry_identifier' && item.company_id === company.id)
+  const locationEvidence = detail.evidence.find((item: any) => item.type === 'location' && item.company_id === company.id)
+  const rawSourceRecord = `SYN-RAW-${String(company.id).padStart(4, '0')}`
+  return <div className="profile-content">
+    <div className="profile-head"><div className="company-logo large">{company.name.slice(0, 1)}</div><div className="profile-title"><span className="eyebrow">{company.dataset_label || 'SYNTHETIC COMPANY RECORD'}</span><h2>{company.name}</h2><span>{company.industry} · {company.city}, India</span></div><span className="verified-pill">{company.is_prospect ? 'Prospect' : 'Customer'}</span></div>
+    <div className="identity-summary">
+      <b>{detail.identity_summary.record_count} source record{detail.identity_summary.record_count === 1 ? '' : 's'} in this identity</b>
+      <span>{detail.identity_summary.resolved ? 'Human-reviewed identity grouping' : 'Not yet consolidated · candidate review is required'}</span>
+      <small>Combined synthetic annual-revenue fields: {money(detail.identity_summary.annual_revenue_fields_total)} · {detail.identity_summary.locations.join(' / ')}</small>
+    </div>
+    <div className="identity-key-row"><span>Internal identity group</span><code>{company.identity_group}</code><small>Grouping key only; not external verification.</small></div>
+    {detail.identity_records.length > 1 && <>
+      <div className="section-divider"><h3>Preserved source records</h3><span>{detail.identity_records.length} RECORDS · NOT DELETED</span></div>
+      {detail.identity_records.map((record: Company) => <div className="evidence-row" key={record.id}><Database size={14} /><div><b>{record.name}</b><span>{record.source} · SYN-RAW-{String(record.id).padStart(4, '0')} · GSTIN {record.gstin || 'unknown'} · {record.phone || 'phone unknown'}</span><small>{record.address}, {record.pincode} · identity group {record.identity_group}</small></div></div>)}
+    </>}
+    <div className="profile-facts">
+      <Fact label="GSTIN" value={company.gstin || 'Unknown'} source={registryEvidence ? `${registryEvidence.source} · ${registryEvidence.source_record_id}` : company.source} confidence={registryEvidence?.confidence} />
+      <Fact label="REGISTERED LOCATION" value={`${company.address}, ${company.pincode}`} source={locationEvidence ? `${locationEvidence.source} · ${locationEvidence.source_record_id}` : company.source} confidence={locationEvidence?.confidence} />
+      <Fact label="BUSINESS EMAIL" value={company.email || 'Unknown'} source={`${company.source} · ${rawSourceRecord}`} />
+      <Fact label="PHONE" value={company.phone || 'Unknown'} source={`${company.source} · ${rawSourceRecord}`} />
+      <Fact label="ANNUAL REVENUE FIELD" value={money(company.annual_revenue)} source={`${company.source} · ${rawSourceRecord}`} />
+    </div>
+    <div className="section-divider"><h3>Next-need signals</h3><span>PREDICTED · HEURISTIC</span></div>
+    {detail.recommendations.length ? detail.recommendations.map((item: any) => <div className="recommendation-row" key={item.product}><div className="rec-icon"><Zap size={15} /></div><div><b>{item.product}</b><span>{item.reason}</span><small>{item.evidence.join(' · ')}</small></div><span className="score-pill">{Math.round(item.score * 100)}% rank</span></div>) : <div className="empty-state">No next-need signal is available for this profile yet.</div>}
+    <div className="section-divider"><h3>Recent orders</h3><span>{detail.orders.length} RECORDS</span></div>
+    {detail.orders.slice(0, 5).map((order: any) => <div className="order-row" key={order.id}><div><b>{order.product}</b><span>{order.category} · {order.source_record_id} · {order.company_name}</span></div><span>{order.quantity} units</span><strong>{money(order.total)}</strong></div>)}
+    <div className="section-divider"><h3>Related people</h3><span>{detail.people.length} SYNTHETIC CONTACTS</span></div>
+    {detail.people.map((person: any) => <div className="evidence-row" key={person.source_record_id}><Users size={14} /><div><b>{person.name} · {person.title}</b><span>{person.company_name} · {person.email} · {person.phone} · {person.source} · {person.source_record_id}</span><small>Observed {new Date(person.observed_at).toLocaleDateString('en-IN')} · source confidence {Math.round(person.confidence * 100)}%</small></div></div>)}
+    <div className="section-divider"><h3>Evidence intelligence</h3><span>SOURCE · TIME · CONFIDENCE</span></div>
+    {detail.evidence.map((item: any) => <div className="evidence-row" key={item.source_record_id}><ShieldCheck size={14} /><div><b>{item.type.replace(/_/g, ' ')} · {item.classification}</b><span>{item.company_name} · {item.value} · {item.source} · {item.source_record_id}</span><small>Observed {new Date(item.observed_at).toLocaleDateString('en-IN')} · updated {new Date(item.updated_at).toLocaleDateString('en-IN')} · source confidence {Math.round(item.confidence * 100)}%</small>{item.contradictions.length > 0 && <small className="conflict-copy">Contradictions: {item.contradictions.join(', ')}</small>}</div></div>)}
+    {detail.identity_conflicts.length > 0 && <>
+      <div className="section-divider"><h3>Identity review evidence</h3><span>CONFLICTS · DECISIONS</span></div>
+      {detail.identity_conflicts.map((item: any) => <div className="evidence-row" key={item.review_id}><GitBranch size={14} /><div><b>Candidate #{item.review_id} · {item.status} · {Math.round(item.confidence * 100)} rule-based score</b><span>Compared records: {item.left_company?.name || 'missing'} ↔ {item.right_company?.name || 'missing'}</span><small>{item.contradictions.length ? item.contradictions.join(' · ') : 'No direct contradictions recorded'}</small>{item.decisions.map((decision: any, index: number) => <small key={`${decision.created_at}-${index}`}>{decision.decision} by {decision.reviewer} · {new Date(decision.created_at).toLocaleString('en-IN')}{decision.reason ? ` · ${decision.reason}` : ''}</small>)}</div></div>)}
+    </>}
+    <div className="section-divider"><h3>Identity & customer timeline</h3><span>OBSERVATIONS · CHANGES</span></div>
+    <div className="timeline">{detail.timeline.map((item: any) => <div className="timeline-row" key={`${item.source_record_id}-${item.kind}`}><i /><div><b>{item.kind}</b><span>{item.detail}</span><small>{item.source} · {item.source_record_id}{item.updated_at && ` · updated ${new Date(item.updated_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`}</small></div><time>{new Date(item.occurred_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' })}</time><em className={`timeline-${item.classification.toLowerCase().replace(/[^a-z]+/g, '-')}`}>{item.classification}</em></div>)}</div>
+  </div>
+}
+
+function Fact({ label, value, source, confidence }: { label: string; value: string; source: string; confidence?: number }) {
+  return <div className="fact"><span>{label}<i> · SYNTHETIC SOURCE</i></span><b>{value}</b><small>{source}{confidence !== undefined ? ` · source confidence ${Math.round(confidence * 100)}%` : ''}</small></div>
+}
+
+type GraphNodeData = {
+  label: string
+  description: string
+  source: string
+  source_record_id: string | null
+  confidence: number | null
+  kind: string
+  details: Record<string, unknown>
+}
+function IntelligenceNode({ data }: { data: GraphNodeData }) {
+  return <div className={`graph-node node-${data.kind}`}><Handle type="target" position={Position.Left} /><div className="node-kind">{data.kind}</div><b>{data.label}</b><span>{data.description}</span><Handle type="source" position={Position.Right} /></div>
+}
+const nodeTypes = { intel: IntelligenceNode }
+const graphTypes = ['company', 'person', 'location', 'order', 'product'] as const
+function KnowledgeGraph() {
+  const companies = useApi<{ items: Company[] }>('/api/companies?prospects=false&limit=100')
+  const scenario = useApi<any>('/api/demo/scenario')
+  const [companyId, setCompanyId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!companyId && scenario.data?.customer?.id) setCompanyId(scenario.data.customer.id)
+  }, [companyId, scenario.data])
+  const graph = useApi<any>(companyId ? `/api/graph?company_id=${companyId}` : '')
+  const [selectedNode, setSelectedNode] = useState<any>(null)
+  const [selectedEdge, setSelectedEdge] = useState<any>(null)
+  const [visibleTypes, setVisibleTypes] = useState<string[]>([...graphTypes])
+  const nodes: Node<GraphNodeData>[] = useMemo(() => (graph.data?.nodes || []).map((node: any, index: number) => {
+    const priorNodes = graph.data.nodes.slice(0, index)
+    const companyIndex = priorNodes.filter((item: any) => item.type === 'company').length
+    const personIndex = priorNodes.filter((item: any) => item.type === 'person').length
+    const orderIndex = priorNodes.filter((item: any) => item.type === 'order').length
+    const productIndex = priorNodes.filter((item: any) => item.type === 'product').length
+    const position = node.type === 'company'
+      ? { x: 310, y: 180 + companyIndex * 170 }
+      : node.type === 'location'
+        ? { x: 640, y: 160 + companyIndex * 170 }
+        : node.type === 'person'
+          ? { x: 15, y: 35 + personIndex * 120 }
+          : node.type === 'order'
+            ? { x: 310, y: 30 + orderIndex * 105 }
+            : { x: 650, y: 30 + productIndex * 125 }
+    return {
+      id: node.id,
+      type: 'intel',
+      position,
+      data: {
+        label: node.label,
+        description: node.description,
+        source: node.source,
+        source_record_id: node.source_record_id,
+        confidence: node.confidence,
+        kind: node.type,
+        details: node.details || {},
+      },
+    }
+  }).filter((node: Node<GraphNodeData>) => visibleTypes.includes(node.data.kind)), [graph.data, visibleTypes])
+  const visibleNodeIds = useMemo(() => new Set(nodes.map(node => node.id)), [nodes])
+  const edges: Edge<{ evidence: string; confidence: number | null; confidence_type?: string | null; source_record_id: string | null }>[] = useMemo(() => (graph.data?.edges || []).filter(
+    (edge: any) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target),
+  ).map((edge: any) => ({
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    label: edge.label,
+    data: { evidence: edge.evidence, confidence: edge.confidence, confidence_type: edge.confidence_type, source_record_id: edge.source_record_id },
+    animated: false, style: { stroke: '#4f5b77', strokeWidth: 1.4 },
+    labelStyle: { fill: '#9da7bd', fontSize: 10 }, labelBgStyle: { fill: '#11151f', fillOpacity: 0.95 },
+  })), [graph.data, visibleNodeIds])
+  const toggleType = (type: string) => setVisibleTypes(current => current.includes(type)
+    ? current.filter(item => item !== type)
+    : [...current, type])
+  return <>
+    <PageTitle eyebrow="CONNECTED CUSTOMER KNOWLEDGE" title="Knowledge graph" description="Explore company, people, location, order, and product relationships from synthetic backend records."
+      action={<select className="select-control graph-select" value={companyId ?? ''} onChange={event => setCompanyId(Number(event.target.value))}>{companies.data?.items.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}</select>} />
+    <div className="graph-type-filters" aria-label="Filter graph node types">{graphTypes.map(type => <button key={type} className={visibleTypes.includes(type) ? 'active' : ''} aria-pressed={visibleTypes.includes(type)} onClick={() => toggleType(type)}>{type}</button>)}</div>
+    <LoadState loading={companies.loading || scenario.loading || graph.loading} error={companies.error || scenario.error || graph.error}>{graph.data && <div className="graph-workspace">
+      <div className="graph-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18 }} onNodeClick={(_, node) => { setSelectedNode(node); setSelectedEdge(null) }} onEdgeClick={(_, edge) => { setSelectedEdge(edge); setSelectedNode(null) }} proOptions={{ hideAttribution: true }}>
+        <Background color="#292f3e" gap={24} size={1} /><Controls /><MiniMap nodeColor={node => node.type === 'intel' ? '#8e7dff' : '#59647c'} maskColor="rgba(10,12,18,0.65)" />
+      </ReactFlow></div>
+      <aside className="graph-inspector"><div className="eyebrow">GRAPH INSPECTOR</div><h2>{selectedEdge?.label || selectedNode?.data.label || 'Select a node or link'}</h2>
+        {selectedEdge ? <>
+          <div className="inspector-fact"><span>RELATIONSHIP</span><b>{selectedEdge.label}</b></div>
+          <div className="inspector-fact"><span>EDGE EVIDENCE</span><b>{selectedEdge.data.evidence}</b></div>
+          <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedEdge.data.source_record_id || 'Unknown'}</b></div>
+          <div className="inspector-fact"><span>{selectedEdge.data.confidence_type === 'rule_based_heuristic' ? 'MATCH SCORE · NOT PROBABILITY' : 'SOURCE CONFIDENCE'}</span><b>{selectedEdge.data.confidence == null ? 'Unknown' : `${Math.round(selectedEdge.data.confidence * 100)}%`}</b></div>
+        </> : selectedNode ? <>
+          <div className="inspector-fact"><span>NODE TYPE</span><b>{selectedNode.data.kind}</b></div>
+          <div className="inspector-fact"><span>DESCRIPTION</span><b>{selectedNode.data.description}</b></div>
+          <div className="inspector-fact"><span>DATA SOURCE</span><b>{selectedNode.data.source}</b></div>
+          <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedNode.data.source_record_id || 'Unknown'}</b></div>
+          <div className="inspector-fact"><span>SOURCE CONFIDENCE</span><b>{selectedNode.data.confidence == null ? 'Unknown' : `${Math.round(selectedNode.data.confidence * 100)}%`}</b></div>
+          {Object.entries(selectedNode.data.details).map(([key, value]) => <div className="inspector-fact" key={key}><span>{key.replace(/_/g, ' ').toUpperCase()}</span><b>{String(value)}</b></div>)}
+        </> : <p className="muted-copy">Select a node for record details, or a link for its evidence and source confidence.</p>}
+        <div className="synthetic-note"><i /> Graph is generated from synthetic backend records; confidence is source metadata, not a calibrated probability.</div>
+      </aside>
+    </div>}</LoadState>
+  </>
+}
+
+function Territories() {
+  const [filters, setFilters] = useState({ city: '', district: '', pincode: '', industry: '' })
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
+  const { data, loading, error } = useApi<{ items: any[]; count: number; total: number; potential_formula: string }>(`/api/territories?limit=100&${query}`)
+  const update = (key: keyof typeof filters, value: string) => setFilters(current => ({ ...current, [key]: value }))
+  const totalCustomers = data?.items.reduce((sum, item) => sum + item.customers, 0) || 0
+  const totalPotential = data?.items.reduce((sum, item) => sum + item.potential, 0) || 0
+  return <>
+    <PageTitle eyebrow="MARKET COVERAGE · INDIA" title="Territory intelligence" description="Find customer concentrations and prioritize territories by account activity and revenue potential." />
+    <div className="filter-toolbar">{(['city', 'district', 'pincode', 'industry'] as const).map(key => <label key={key}><span>{key.toUpperCase()}</span><input value={filters[key]} onChange={event => update(key, event.target.value)} placeholder={`Filter ${key}…`} /></label>)}<button className="button secondary" onClick={() => setFilters({ city: '', district: '', pincode: '', industry: '' })}>Clear filters</button></div>
+    <LoadState loading={loading} error={error}>{data && <>
+      <div className="metric-grid compact-grid">
+        <MiniMetric label="Customer accounts in view" value={comma(totalCustomers)} icon={Users} />
+        <MiniMetric label="Territory clusters" value={comma(data.total)} icon={MapPin} />
+        <MiniMetric label="Estimated addressable value" value={money(totalPotential)} icon={BadgeIndianRupee} />
+        <MiniMetric label="Active customer signals" value={comma(data.items.reduce((sum, item) => sum + item.activity, 0))} icon={Activity} />
+      </div>
+      <section className="panel table-panel"><div className="table-heading"><div><h2>Territory ranking</h2><p>Ranked by observed activity, then account coverage</p></div><span className="small-tag">INDIA · SYNTHETIC COVERAGE</span></div>
+        <div className="table-wrap"><table><thead><tr><th>RANK</th><th>TERRITORY</th><th>INDUSTRY</th><th>ACCOUNTS</th><th>ACTIVITY</th><th>EST. POTENTIAL</th></tr></thead><tbody>
+          {data.items.map((row, index) => <tr key={`${row.pincode}-${row.industry}`}><td><span className="rank-number">{String(index + 1).padStart(2, '0')}</span></td><td><b>{row.city}</b><span className="table-sub">{row.district} · {row.pincode}</span></td><td><span className="industry-tag">{row.industry}</span></td><td>{row.customers}</td><td><span className="activity-indicator"><i style={{ width: `${Math.min(100, row.activity * 13 + 18)}%` }} />{row.activity}</span></td><td className="potential-value">{money(row.potential)}</td></tr>)}
+        </tbody></table></div>
+        {!data.items.length && <div className="empty-state">No territories match the selected filters.</div>}
+      </section>
+      <p className="disclaimer"><CircleDot size={13} /> Potential is an indicative estimate: {data.potential_formula}; it is not a verified market-size figure.</p>
+    </>}</LoadState>
+  </>
+}
+
+function MiniMetric({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Activity }) {
+  return <div className="metric-card mini-metric"><div className="metric-top"><span>{label}</span><div className="metric-icon blue"><Icon size={16} /></div></div><div className="metric-value">{value}</div><div className="metric-bottom"><span>Computed from current filters</span></div></div>
+}
+
+function LeadDiscovery() {
+  const companies = useApi<{ items: Company[] }>('/api/companies?prospects=false&limit=100')
+  const scenario = useApi<any>('/api/demo/scenario')
+  const [referenceId, setReferenceId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!referenceId && scenario.data?.customer?.id) setReferenceId(scenario.data.customer.id)
+  }, [referenceId, scenario.data])
+  const leadPath = `/api/leads?limit=100${referenceId ? `&reference_company_id=${referenceId}` : ''}`
+  const { data, loading, error } = useApi<{ items: any[]; count: number; total: number; score_explanation: string }>(leadPath)
+  const [selected, setSelected] = useState<number | null>(null)
+  return <>
+    <PageTitle eyebrow="PROSPECTING · SIMILARITY RANKED" title="Lead discovery" description="Surface prospects that resemble your strongest customer accounts—and see the evidence behind every score."
+      action={<label className="reference-account-select"><span>COMPARE WITH CUSTOMER</span><select className="select-control" value={referenceId ?? ''} onChange={event => setReferenceId(Number(event.target.value))}>{companies.data?.items.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}</select></label>} />
+    <div className="lead-intro"><div className="lead-intro-icon"><Target size={19} /></div><div><b>Explainable account matching · {data?.total ?? '—'} prospects</b><span>{data?.score_explanation || 'Ranking is based on synthetic account attributes; it is not verified intent.'}</span></div><div className="score-key"><i />RANKING SCORE</div></div>
+    <LoadState loading={companies.loading || scenario.loading || loading} error={companies.error || scenario.error || error}>{data && <div className="lead-grid">{data.items.map((lead, index) => <button className={`lead-card ${selected === lead.id ? 'lead-selected' : ''}`} key={lead.id} onClick={() => setSelected(selected === lead.id ? null : lead.id)}>
+      <div className="lead-card-top"><div className="company-logo">{lead.name.slice(0, 1)}</div><span className="lead-rank">#{String(index + 1).padStart(2, '0')}</span></div>
+      <h3>{lead.name}</h3><span className="lead-industry">{lead.industry}</span><div className="lead-location"><MapPin size={13} />{lead.city} · {lead.pincode}</div>
+      <div className="lead-score-line"><span>Heuristic ranking score</span><b>{Math.round(lead.score * 100)}%</b></div><div className="score-bar"><i style={{ width: `${lead.score * 100}%` }} /></div>
+      {selected === lead.id && <div className="lead-evidence"><span>WHY THIS RANKING?</span><p><Check size={13} />Reference customer: {lead.reference_company || 'none'}.</p><p><Check size={13} />Profile similarity component: {Math.round(lead.score_components.profile_similarity * 100)}%; bounded reference-revenue adjustment: {Math.round(lead.score_components.reference_revenue_bonus * 100)} points.</p>{lead.evidence.map((item: string) => <p key={item}><Check size={13} />{item}</p>)}<span className="inferred-label">INFERRED · SYNTHETIC REFERENCE DATA · NOT A PROBABILITY</span></div>}
+      <div className="lead-card-foot"><span>Prospect · click for ranking evidence</span><Target size={14} /></div>
+    </button>)}</div>}</LoadState>
+  </>
+}
+
+function NextNeed() {
+  const companies = useApi<{ items: Company[] }>('/api/companies?prospects=false&limit=100')
+  const scenario = useApi<any>('/api/demo/scenario')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!selectedId && scenario.data?.customer?.id) setSelectedId(scenario.data.customer.id)
+  }, [selectedId, scenario.data])
+  const prediction = useApi<any>(selectedId ? `/api/predictions/${selectedId}` : '')
+  return <>
+    <PageTitle eyebrow="PURCHASE AFFINITY · PREDICTIVE SIGNALS" title="Next-need prediction" description="Discover product categories an account may need next, based on peer purchasing patterns." />
+    <div className="prediction-controls"><label>SELECT CUSTOMER ACCOUNT</label><select className="select-control" value={selectedId ?? ''} onChange={event => setSelectedId(Number(event.target.value))}>{companies.data?.items.map(company => <option key={company.id} value={company.id}>{company.name} · {company.industry}</option>)}</select><span className="prediction-label"><Sparkles size={14} /> Predicted, not confirmed</span></div>
+    <LoadState loading={companies.loading || scenario.loading || prediction.loading} error={companies.error || scenario.error || prediction.error}>{prediction.data && <>
+      <div className="prediction-banner"><div className="prediction-icon"><Sparkles size={18} /></div><div><b>Purchase affinity signals for {prediction.data.company}</b><span>{prediction.data.notice}</span></div><span className="prediction-chip">HEURISTIC AFFINITY</span></div>
+      <div className="prediction-grid">{prediction.data.items.map((item: any, index: number) => <div className="prediction-card" key={item.product}>
+        <div className="prediction-card-head"><span className={`prediction-art art-${index % 3}`}><Boxes size={20} /></span><span className="pred-rank">NEXT NEED · 0{index + 1}</span></div>
+        <span className="product-category">{item.category}</span><h2>{item.product}</h2><p>{item.reason}</p>
+        <div className="prediction-fit"><span>RULE-BASED RANKING</span><b>{Math.round(item.score * 100)}%</b></div><div className="score-bar"><i style={{ width: `${item.score * 100}%` }} /></div>
+        <div className="prediction-evidence"><CircleDot size={14} /><span>{item.score_label}</span></div>
+        <div className="prediction-evidence-list">{item.evidence.map((evidence: string) => <p key={evidence}>{evidence}</p>)}</div>
+        <div className="predicted-stamp">PREDICTED · SYNTHETIC SIGNALS · NOT A CONFIRMED REQUIREMENT</div>
+      </div>)}</div>
+      {!prediction.data.items.length && <div className="panel empty-state">No recommendations are available for this account yet.</div>}
+    </>}</LoadState>
+  </>
+}
+
+function Resolution() {
+  const [tab, setTab] = useState<'pending' | 'records' | 'audit'>('pending')
+  const [offset, setOffset] = useState(0)
+  const [recordSearch, setRecordSearch] = useState('')
+  const params = new URLSearchParams({ limit: '50', offset: String(offset), q: recordSearch })
+  const reviews = useApi<{ items: any[]; count: number; total: number }>(tab === 'pending' ? '/api/resolutions?status=pending&limit=100' : '')
+  const pendingCount = useApi<{ total: number }>('/api/resolutions?status=pending&limit=1')
+  const records = useApi<{ items: any[]; count: number; total: number; limit: number; offset: number }>(tab === 'records' ? `/api/records?${params}` : '')
+  const audit = useApi<{ items: any[]; count: number; total: number }>(tab === 'audit' ? '/api/review-audit?limit=100' : '')
+  const [pendingId, setPendingId] = useState<number | null>(null)
+  const [candidateSearch, setCandidateSearch] = useState('')
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [scanMessage, setScanMessage] = useState<string | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const current = tab === 'pending' ? reviews : tab === 'records' ? records : audit
+  const visibleReviews = reviews.data?.items.filter((item: any) => (
+    `${item.left.name} ${item.right.name} ${item.left.source} ${item.right.source}`
+      .toLocaleLowerCase()
+      .includes(candidateSearch.trim().toLocaleLowerCase())
+  )) || []
+  async function decide(item: any, status: 'approved' | 'rejected') {
+    const hasConflicts = item.contradictions.length > 0
+    if (status === 'approved' && hasConflicts && !window.confirm(
+      `This candidate has contradictory evidence: ${item.contradictions.join(', ')}. Confirm that you reviewed these conflicts and still want to merge the records?`,
+    )) return
+    setPendingId(item.id); setActionError(null)
+    try {
+      await request(`/api/resolutions/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status,
+          acknowledge_conflicts: status === 'approved' && hasConflicts,
+          reason: hasConflicts && status === 'approved' ? 'Contradictory evidence explicitly acknowledged in review' : undefined,
+        }),
+      })
+      reviews.reload()
+      records.reload()
+      audit.reload()
+    } catch (reason) { setActionError(reason instanceof Error ? reason.message : 'Could not save review decision') }
+    finally { setPendingId(null) }
+  }
+  async function runScan() {
+    setScanning(true)
+    setActionError(null)
+    setScanMessage(null)
+    try {
+      const result = await request<{ created: number; candidates_evaluated: number; pending: number }>('/api/resolutions/scan', { method: 'POST' })
+      setScanMessage(`Scan complete: ${result.candidates_evaluated} candidate pair(s) assessed, ${result.created} new review(s), and ${result.pending} awaiting human review. No records were merged automatically.`)
+      reviews.reload()
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : 'Could not run the resolution scan')
+    } finally {
+      setScanning(false)
+    }
+  }
+  return <>
+    <PageTitle eyebrow="DATA QUALITY · HUMAN-IN-THE-LOOP" title="Data & resolution centre" description="Inspect imported source records, review identity candidates, and retain every decision."
+      action={<div className="resolution-actions"><span className="review-count"><GitBranch size={14} />{pendingCount.data?.total ?? '—'} awaiting review</span><button className="button secondary" onClick={runScan} disabled={scanning}><GitBranch size={14} />{scanning ? 'Scanning…' : 'Run resolution scan'}</button></div>} />
+    <div className="resolution-notice"><ShieldCheck size={17} /><div><b>Weak signals never merge records automatically</b><span>Shared addresses and generic email domains are not treated as sufficient identity evidence. Conflicts are called out for analyst review.</span></div></div>
+    <div className="resolution-tabs" role="tablist" aria-label="Resolution centre views">
+      {([['pending', 'Pending matches'], ['records', 'Imported records'], ['audit', 'Review audit']] as const).map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setTab(key); setOffset(0) }}>{label}</button>)}
+    </div>
+    {actionError && <div className="inline-error">{actionError}</div>}
+    {scanMessage && <div className="scan-success">{scanMessage}</div>}
+    {tab === 'pending' && <div className="resolution-filter"><Search size={15} /><input value={candidateSearch} onChange={event => setCandidateSearch(event.target.value)} placeholder="Find a candidate by company or source…" /></div>}
+    <LoadState loading={current.loading} error={current.error}>{tab === 'pending' && reviews.data && <section className="resolution-list">
+      {!visibleReviews.length && <div className="panel empty-state">{reviews.data.items.length ? 'No pending candidates match this search.' : 'No potential matches are waiting for review. Run a resolution scan to generate candidates from available signals.'}</div>}
+      {visibleReviews.map(item => <article className="panel resolution-card" key={item.id}>
+        <div className="resolution-head"><div><span className="eyebrow">MATCH CANDIDATE · #{String(item.id).padStart(4, '0')}</span><h2>Potential duplicate identity</h2></div><span className="review-pill">MANUAL REVIEW</span></div>
+        <div className="match-pair">
+          {[item.left, item.right].map((company: Company, index: number) => <div className="match-company" key={company.id}><span className="match-source">SOURCE RECORD 0{index + 1}</span><h3>{company.name}</h3><span>{company.city} · {company.pincode} · {company.industry}</span><small>{company.gstin || 'GSTIN not provided'} · {company.source}</small></div>)}
+          <div className="match-confidence"><strong>{Math.round(item.confidence * 100)}%</strong><span>rule-based score · not probability</span><div className="confidence-track"><i style={{ width: `${item.confidence * 100}%` }} /></div></div>
+        </div>
+        <div className="resolution-evidence"><div><b>MATCHING SIGNALS</b>{item.signals.length ? item.signals.map((signal: any) => <span className={`signal-chip ${signal.matched ? '' : 'signal-weak'}`} key={`${signal.name}-${signal.detail}`}>{signal.matched ? <Check size={12} /> : <X size={12} />}{signal.name}<small>{signal.detail}{signal.contribution !== undefined ? ` · +${Math.round(signal.contribution * 100)} points` : ''}</small></span>) : <span className="muted-copy">No supporting signals found.</span>}</div>
+          <div><b>CONTRADICTIONS</b>{item.contradictions.length ? item.contradictions.map((value: string) => <span className="contradiction" key={value}><X size={13} />{value}</span>) : <span className="no-contradiction">No direct conflicts detected</span>}</div>
+        </div>
+        <div className="resolution-footer"><span><Clock3 size={13} />Synthetic source data · original records are preserved</span><div><button className="button reject" disabled={pendingId === item.id} onClick={() => decide(item, 'rejected')}>Keep separate</button><button className="button approve" disabled={pendingId === item.id} onClick={() => decide(item, 'approved')}><Check size={14} />Confirm match</button></div></div>
+      </article>)}
+    </section>}
+    {tab === 'records' && records.data && <section className="panel table-panel">
+      <div className="record-search"><Search size={15} /><input value={recordSearch} onChange={event => { setRecordSearch(event.target.value); setOffset(0) }} placeholder="Search imported companies or source record IDs…" /><span>{records.data.total} source records</span></div>
+      <div className="table-wrap"><table><thead><tr><th>SOURCE RECORD</th><th>BUSINESS</th><th>SOURCE</th><th>INDUSTRY</th><th>LOCATION</th><th>RESOLUTION STATE</th><th>IMPORTED</th></tr></thead><tbody>
+        {records.data.items.map((row: any) => <tr key={row.id}><td>{row.source_record_id}</td><td><b>{row.company_name}</b><span className="table-sub">{row.payload.gstin || 'GSTIN unknown'} · {row.payload.email || 'Email unknown'}</span></td><td>{row.source}</td><td>{row.payload.industry}</td><td>{row.payload.city} · {row.payload.pincode}</td><td><span className={`record-status ${row.resolution_status === 'pending_review' ? 'prospect' : 'verified'}`}>{row.resolution_status.replace(/_/g, ' ')}</span></td><td>{new Date(row.imported_at).toLocaleDateString('en-IN')}</td></tr>)}
+      </tbody></table></div>
+      {!records.data.items.length && <div className="empty-state">No imported source records match this search.</div>}
+      {records.data.total > 50 && <div className="list-pagination"><button className="button secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous</button><span>{offset + 1}–{Math.min(offset + records.data.count, records.data.total)} of {records.data.total}</span><button className="button secondary" disabled={offset + records.data.count >= records.data.total} onClick={() => setOffset(offset + 50)}>Next</button></div>}
+    </section>}
+    {tab === 'audit' && audit.data && <section className="resolution-list">
+      {!audit.data.items.length && <div className="panel empty-state">No review decisions have been recorded yet.</div>}
+      {audit.data.items.map(item => <article className="panel audit-card" key={item.id}><div><span className="eyebrow">REVIEW #{item.review_id} · {item.decision.toUpperCase()}</span><h2>{item.companies.map((company: Company) => company.name).join(' ↔ ')}</h2><p>{item.reason || 'No optional reason supplied.'}</p></div><div className="audit-meta"><span>{item.reviewer}</span><time>{new Date(item.created_at).toLocaleString('en-IN')}</time><small>Identity group {item.previous_identity_group || 'unknown'} → {item.resulting_identity_group || 'unchanged'}</small></div></article>)}
+    </section>}</LoadState>
+  </>
+}
+
+export default App
