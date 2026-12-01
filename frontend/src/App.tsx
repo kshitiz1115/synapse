@@ -416,7 +416,7 @@ function KnowledgeGraph() {
       action={<select className="select-control graph-select" value={companyId ?? ''} onChange={event => setCompanyId(Number(event.target.value))}>{companies.data?.items.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}</select>} />
     <div className="graph-type-filters" aria-label="Filter graph node types">{graphTypes.map(type => <button key={type} className={visibleTypes.includes(type) ? 'active' : ''} aria-pressed={visibleTypes.includes(type)} onClick={() => toggleType(type)}>{type}</button>)}</div>
     <LoadState loading={companies.loading || scenario.loading || graph.loading} error={companies.error || scenario.error || graph.error}>{graph.data && <div className="graph-workspace">
-      <div className="graph-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18 }} onNodeClick={(_, node) => { setSelectedNode(node); setSelectedEdge(null) }} onEdgeClick={(_, edge) => { setSelectedEdge(edge); setSelectedNode(null) }} proOptions={{ hideAttribution: true }}>
+      <div className="graph-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18 }} onNodeClick={(_, node) => { setSelectedNode(node); setSelectedEdge(null) }} onEdgeClick={(_, edge) => { setSelectedEdge(edge); setSelectedNode(null) }}>
         <Background color="#292f3e" gap={24} size={1} /><Controls /><MiniMap nodeColor={node => node.type === 'intel' ? '#8e7dff' : '#59647c'} maskColor="rgba(10,12,18,0.65)" />
       </ReactFlow></div>
       <aside className="graph-inspector"><div className="eyebrow">GRAPH INSPECTOR</div><h2>{selectedEdge?.label || selectedNode?.data.label || 'Select a node or link'}</h2>
@@ -533,6 +533,7 @@ function Resolution() {
   const [pendingId, setPendingId] = useState<number | null>(null)
   const [candidateSearch, setCandidateSearch] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
+  const [decisionMessage, setDecisionMessage] = useState<string | null>(null)
   const [scanMessage, setScanMessage] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const current = tab === 'pending' ? reviews : tab === 'records' ? records : audit
@@ -546,7 +547,7 @@ function Resolution() {
     if (status === 'approved' && hasConflicts && !window.confirm(
       `This candidate has contradictory evidence: ${item.contradictions.join(', ')}. Confirm that you reviewed these conflicts and still want to merge the records?`,
     )) return
-    setPendingId(item.id); setActionError(null)
+    setPendingId(item.id); setActionError(null); setDecisionMessage(null)
     try {
       await request(`/api/resolutions/${item.id}`, {
         method: 'PATCH',
@@ -556,7 +557,11 @@ function Resolution() {
           reason: hasConflicts && status === 'approved' ? 'Contradictory evidence explicitly acknowledged in review' : undefined,
         }),
       })
+      setDecisionMessage(status === 'approved'
+        ? 'Match approved. Original source records are preserved in one identity group.'
+        : 'Match rejected. The source records remain separate.')
       reviews.reload()
+      pendingCount.reload()
       records.reload()
       audit.reload()
     } catch (reason) { setActionError(reason instanceof Error ? reason.message : 'Could not save review decision') }
@@ -565,11 +570,13 @@ function Resolution() {
   async function runScan() {
     setScanning(true)
     setActionError(null)
+    setDecisionMessage(null)
     setScanMessage(null)
     try {
       const result = await request<{ created: number; candidates_evaluated: number; pending: number }>('/api/resolutions/scan', { method: 'POST' })
       setScanMessage(`Scan complete: ${result.candidates_evaluated} candidate pair(s) assessed, ${result.created} new review(s), and ${result.pending} awaiting human review. No records were merged automatically.`)
       reviews.reload()
+      pendingCount.reload()
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : 'Could not run the resolution scan')
     } finally {
@@ -584,6 +591,7 @@ function Resolution() {
       {([['pending', 'Pending matches'], ['records', 'Imported records'], ['audit', 'Review audit']] as const).map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setTab(key); setOffset(0) }}>{label}</button>)}
     </div>
     {actionError && <div className="inline-error">{actionError}</div>}
+    {decisionMessage && <div className="scan-success">{decisionMessage}</div>}
     {scanMessage && <div className="scan-success">{scanMessage}</div>}
     {tab === 'pending' && <div className="resolution-filter"><Search size={15} /><input value={candidateSearch} onChange={event => setCandidateSearch(event.target.value)} placeholder="Find a candidate by company or source…" /></div>}
     <LoadState loading={current.loading} error={current.error}>{tab === 'pending' && reviews.data && <section className="resolution-list">
@@ -594,7 +602,7 @@ function Resolution() {
           {[item.left, item.right].map((company: Company, index: number) => <div className="match-company" key={company.id}><span className="match-source">SOURCE RECORD 0{index + 1}</span><h3>{company.name}</h3><span>{company.city} · {company.pincode} · {company.industry}</span><small>{company.gstin || 'GSTIN not provided'} · {company.source}</small></div>)}
           <div className="match-confidence"><strong>{Math.round(item.confidence * 100)}%</strong><span>rule-based score · not probability</span><div className="confidence-track"><i style={{ width: `${item.confidence * 100}%` }} /></div></div>
         </div>
-        <div className="resolution-evidence"><div><b>MATCHING SIGNALS</b>{item.signals.length ? item.signals.map((signal: any) => <span className={`signal-chip ${signal.matched ? '' : 'signal-weak'}`} key={`${signal.name}-${signal.detail}`}>{signal.matched ? <Check size={12} /> : <X size={12} />}{signal.name}<small>{signal.detail}{signal.contribution !== undefined ? ` · +${Math.round(signal.contribution * 100)} points` : ''}</small></span>) : <span className="muted-copy">No supporting signals found.</span>}</div>
+        <div className="resolution-evidence"><div><b>MATCHING SIGNALS</b>{item.contradictions.includes('GSTIN values differ') && <span className="muted-copy">Signal contributions are shown before the 30% GSTIN-conflict cap; the final score is not a probability.</span>}{item.signals.length ? item.signals.map((signal: any) => <span className={`signal-chip ${signal.matched ? '' : 'signal-weak'}`} key={`${signal.name}-${signal.detail}`}>{signal.matched ? <Check size={12} /> : <X size={12} />}{signal.name}<small>{signal.detail}{signal.contribution !== undefined ? ` · +${Math.round(signal.contribution * 100)} points` : ''}</small></span>) : <span className="muted-copy">No supporting signals found.</span>}</div>
           <div><b>CONTRADICTIONS</b>{item.contradictions.length ? item.contradictions.map((value: string) => <span className="contradiction" key={value}><X size={13} />{value}</span>) : <span className="no-contradiction">No direct conflicts detected</span>}</div>
         </div>
         <div className="resolution-footer"><span><Clock3 size={13} />Synthetic source data · original records are preserved</span><div><button className="button reject" disabled={pendingId === item.id} onClick={() => decide(item, 'rejected')}>Keep separate</button><button className="button approve" disabled={pendingId === item.id} onClick={() => decide(item, 'approved')}><Check size={14} />Confirm match</button></div></div>
