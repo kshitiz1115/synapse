@@ -38,14 +38,14 @@ docker compose up -d db
 
 This starts the compose PostgreSQL service on `localhost:5432` with the local development database and credentials from `docker-compose.yml`.
 
-This development workspace also has a separate local PostgreSQL cluster on `127.0.0.1:5433`. If using that cluster, check/start it from PowerShell:
+If PostgreSQL is already installed locally, confirm its service and configured port before starting the Docker service; do not start a second server on an occupied port:
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "$env:LOCALAPPDATA\SYNAPSE\postgres-data" status
-& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "$env:LOCALAPPDATA\SYNAPSE\postgres-data" -o "-h 127.0.0.1 -p 5433" -l "$env:LOCALAPPDATA\SYNAPSE\postgres.log" start
+Get-Service *postgres*
+Test-NetConnection 127.0.0.1 -Port 5432
 ```
 
-Only run the `start` command if the status command says the server is stopped. Keep the existing `backend\.env` for this 5433 cluster. For Docker or another PostgreSQL service, create `backend\.env` from the example only when it does not already exist, then set `DATABASE_URL` to that server.
+For Docker or another PostgreSQL service, create `backend\.env` from the example only when it does not already exist, then set `DATABASE_URL` to that server.
 
 ### 2. Configure and seed the API
 
@@ -63,7 +63,9 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 The seed command creates the schema and adds missing synthetic records without replacing existing company, order, or review data. The seeded dataset contains 124 company records (including 16 prospects), 12 products, 343 orders, 124 synthetic contacts, 125 browsing signals, 124 raw imported company records, and 20 baseline match reviews. The first resolution scan adds the Apex Robotics candidate if it has not already been generated; it never merges records automatically. API documentation is at `http://127.0.0.1:8000/docs`; health check is `http://127.0.0.1:8000/api/health`.
 
-The example connection is `postgresql+psycopg://synapse:synapse@localhost:5432/synapse`. The existing local workspace configuration uses port `5433`; set `DATABASE_URL` in `backend\.env` for your chosen PostgreSQL server. The API returns a sanitized 503 when PostgreSQL is unavailable.
+Backend settings always load `backend\.env` relative to the application, even if Uvicorn is launched from a different working directory. The seed uses additive `Base.metadata.create_all()` initialization and is safe to rerun; it does not drop existing tables or reset review decisions.
+
+The example connection is `postgresql+psycopg://synapse:synapse@localhost:5432/synapse`; set `DATABASE_URL` in `backend\.env` for your PostgreSQL server. `/api/health` verifies connectivity and all model tables. A missing schema returns an actionable 503; other database failures are logged with credentials redacted and reported distinctly from connection failures.
 
 ### 3. Start the dashboard
 

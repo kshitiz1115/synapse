@@ -1,5 +1,7 @@
 from collections import Counter
 from datetime import datetime, timedelta
+import logging
+import re
 from typing import Literal
 
 import numpy as np
@@ -8,11 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sklearn.feature_extraction import DictVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-from sqlalchemy import func, literal_column, or_, select, text, update
-from sqlalchemy.exc import OperationalError
+from sqlalchemy import func, inspect, literal_column, or_, select, text, update
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, aliased
 
-from app.database import get_db, settings
+from app.database import Base, get_db, settings
 from app.models import (
     BrowsingSignal,
     Company,
@@ -28,6 +30,14 @@ from app.models import (
 from app.resolution import find_candidate_matches
 from app.schemas import ReviewDecision
 
+logger = logging.getLogger(__name__)
+_DATABASE_URL_CREDENTIALS = re.compile(
+    r"(?i)((?:postgres(?:ql)?)(?:\+\w+)?://[^:/\s]+:)[^@\s]+(@)"
+)
+_PASSWORD_ASSIGNMENT = re.compile(
+    r"""(?i)\b(password|passwd|pwd)\s*=\s*("[^"]*"|'[^']*'|[^\s,;]+)"""
+)
+
 app = FastAPI(title="SYNAPSE Intelligence API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
@@ -38,11 +48,35 @@ app.add_middleware(
 )
 
 
+def _log_database_error(request, error: SQLAlchemyError) -> None:
+    cause = getattr(error, "orig", error)
+    message = str(cause)
+    message = _DATABASE_URL_CREDENTIALS.sub(r"\1[REDACTED]\2", message)
+    message = _PASSWORD_ASSIGNMENT.sub(r"\1=[REDACTED]", message)
+    logger.error(
+        "Database error handling %s %s (%s): %s",
+        request.method,
+        request.url.path,
+        type(cause).__name__,
+        message[:1000],
+    )
+
+
 @app.exception_handler(OperationalError)
-async def database_error_handler(_request, _exc: OperationalError):
+async def database_operational_error_handler(request, exc: OperationalError):
+    _log_database_error(request, exc)
     return JSONResponse(
         status_code=503,
-        content={"detail": "PostgreSQL is unavailable. Configure DATABASE_URL and start PostgreSQL."},
+        content={"detail": "Database operation failed. Inspect backend logs for diagnostic details."},
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_query_error_handler(request, exc: SQLAlchemyError):
+    _log_database_error(request, exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Database query failed. Inspect backend logs for diagnostic details."},
     )
 
 
@@ -104,6 +138,14 @@ def company_record(company: Company) -> dict:
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
+    existing_tables = set(inspect(db.get_bind()).get_table_names())
+    missing_tables = sorted(set(Base.metadata.tables) - existing_tables)
+    if missing_tables:
+        logger.error("SYNAPSE database schema is missing required tables: %s", ", ".join(missing_tables))
+        raise HTTPException(
+            status_code=503,
+            detail="SYNAPSE database schema is incomplete. Run `python -m app.seed` from the backend directory.",
+        )
     return {"status": "ok", "database": "postgresql", "synthetic_data": True}
 
 

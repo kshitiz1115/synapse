@@ -156,7 +156,7 @@ function PageTitle({ eyebrow, title, description, action }: { eyebrow: string; t
 
 function LoadState({ loading, error, children }: { loading: boolean; error: string | null; children: ReactNode }) {
   if (loading) return <div className="panel-state"><span className="spinner" />Connecting to SYNAPSE data services…</div>
-  if (error) return <div className="error-state"><Database size={20} /><div><b>Couldn’t load live data</b><p>{error}</p><small>Start PostgreSQL, seed the database, and confirm the API is running.</small></div></div>
+  if (error) return <div className="error-state"><Database size={20} /><div><b>Couldn’t load live data</b><p>{error}</p><small>Check the API error above and backend logs; seed only if the database schema or demo data is missing.</small></div></div>
   return <>{children}</>
 }
 

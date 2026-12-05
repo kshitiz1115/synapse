@@ -2,9 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
-from app.database import SessionLocal, engine, get_db
+from app.database import BACKEND_DIR, SessionLocal, Settings, engine, get_db
 from app.main import app
 from app.models import BrowsingSignal, Company, ImportRecord, MatchReview, Order, Person, Product, ReviewDecisionAudit
 from app.seed import run_seed
@@ -89,9 +89,15 @@ def test_invalid_filters_and_pagination_are_rejected(client):
     assert client.patch("/api/resolutions/2147483647", json={"status": "approved"}).status_code == 404
 
 
-def test_health_reports_database_unavailable_without_leaking_configuration(seeded_database):
+def test_health_reports_database_unavailable_without_leaking_configuration(seeded_database, caplog):
     def unavailable_db():
-        raise OperationalError("SELECT 1", {}, RuntimeError("offline"))
+        raise OperationalError(
+            "SELECT 1",
+            {},
+            RuntimeError(
+                "offline postgresql://synapse:super/secret@127.0.0.1:5432/synapse password=secret"
+            ),
+        )
 
     previous = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = unavailable_db
@@ -105,8 +111,57 @@ def test_health_reports_database_unavailable_without_leaking_configuration(seede
             app.dependency_overrides[get_db] = previous
     assert response.status_code == 503
     assert response.json() == {
-        "detail": "PostgreSQL is unavailable. Configure DATABASE_URL and start PostgreSQL."
+        "detail": "Database operation failed. Inspect backend logs for diagnostic details."
     }
+    assert "offline" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_settings_load_backend_env_independent_of_working_directory():
+    assert Settings.model_config["env_file"] == BACKEND_DIR / ".env"
+    assert BACKEND_DIR.is_absolute()
+
+
+def test_health_reports_missing_schema_with_initialization_command(client, monkeypatch, caplog):
+    class EmptySchemaInspector:
+        @staticmethod
+        def get_table_names():
+            return []
+
+    monkeypatch.setattr("app.main.inspect", lambda _bind: EmptySchemaInspector())
+    response = client.get("/api/health")
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "SYNAPSE database schema is incomplete. Run `python -m app.seed` from the backend directory."
+    }
+    assert "companies" in caplog.text
+
+
+def test_schema_error_is_not_reported_as_database_connectivity_failure(seeded_database, caplog):
+    def schema_error_db():
+        raise ProgrammingError(
+            "SELECT companies.id FROM companies",
+            {},
+            RuntimeError('relation "companies" does not exist'),
+        )
+
+    previous = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = schema_error_db
+    try:
+        with TestClient(app) as test_client:
+            response = test_client.get("/api/health")
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "Database query failed. Inspect backend logs for diagnostic details."
+    }
+    assert "relation" in caplog.text
 
 
 def test_company_detail_includes_evidence_people_and_not_found_behavior(client):
