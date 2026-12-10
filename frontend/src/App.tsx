@@ -58,6 +58,7 @@ function useApi<T>(path: string): ApiResult<T> {
   useEffect(() => {
     let active = true
     setError(null)
+    setData(null)
     if (!path) {
       setData(null)
       setLoading(false)
@@ -74,6 +75,15 @@ function useApi<T>(path: string): ApiResult<T> {
     return () => { active = false }
   }, [path, version])
   return { data, loading, error, reload: () => setVersion(value => value + 1) }
+}
+
+function useDebouncedValue<T>(value: T, delay = 250): T {
+  const [debouncedValue, setDebouncedValue] = useState(value)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedValue(value), delay)
+    return () => window.clearTimeout(timer)
+  }, [value, delay])
+  return debouncedValue
 }
 
 const currentDate = () => new Date().toLocaleDateString('en-IN', {
@@ -270,9 +280,10 @@ function Customers() {
   const [city, setCity] = useState('')
   const [industry, setIndustry] = useState('')
   const [offset, setOffset] = useState(0)
+  const debouncedSearch = useDebouncedValue(search)
   const scenario = useApi<any>('/api/demo/scenario')
   const params = new URLSearchParams({
-    q: search, city, industry, limit: '30', offset: String(offset),
+    q: debouncedSearch, city, industry, limit: '30', offset: String(offset),
   })
   const results = useApi<{ items: Company[]; count: number; total: number; limit: number; offset: number }>(`/api/companies?${params}`)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -349,7 +360,8 @@ type FieldBriefDetail = {
 
 function FieldBrief() {
   const [search, setSearch] = useState('Apex Robotics')
-  const params = new URLSearchParams({ q: search, limit: '30', offset: '0' })
+  const debouncedSearch = useDebouncedValue(search)
+  const params = new URLSearchParams({ q: debouncedSearch, limit: '30', offset: '0' })
   const results = useApi<{ items: Company[]; total: number }>(`/api/companies?${params}`)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   useEffect(() => {
@@ -624,9 +636,13 @@ function KnowledgeGraphWorkspace() {
     target: edge.target,
     label: edge.label,
     selected: selectedEdge?.id === edge.id,
+    selectable: true,
+    focusable: true,
+    interactionWidth: 24,
     data: { evidence: edge.evidence, confidence: edge.confidence, confidence_type: edge.confidence_type, source_record_id: edge.source_record_id },
     animated: selectedEdge?.id === edge.id,
     style: {
+      pointerEvents: 'stroke',
       stroke: selectedEdge?.id === edge.id
         ? '#f28c45'
         : selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id
@@ -704,6 +720,14 @@ function KnowledgeGraphWorkspace() {
           value={search}
           onChange={event => { setSearch(event.target.value); setSearchOpen(true) }}
           onFocus={() => setSearchOpen(true)}
+          onBlur={() => window.setTimeout(() => setSearchOpen(false), 150)}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              setSearchOpen(false)
+              setSearch('')
+            }
+            if (event.key === 'Enter' && searchMatches.length) selectSearchNode(searchMatches[0])
+          }}
           placeholder="Search this graph by name, GSTIN, order or source…"
           aria-label="Search current graph"
         />
@@ -776,7 +800,8 @@ function KnowledgeGraphWorkspace() {
 
 function Territories() {
   const [filters, setFilters] = useState({ city: '', district: '', pincode: '', industry: '' })
-  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
+  const debouncedFilters = useDebouncedValue(filters, 250)
+  const query = new URLSearchParams(Object.entries(debouncedFilters).filter(([, value]) => value)).toString()
   const { data, loading, error } = useApi<{ items: any[]; count: number; total: number; potential_formula: string }>(`/api/territories?limit=100&${query}`)
   const update = (key: keyof typeof filters, value: string) => setFilters(current => ({ ...current, [key]: value }))
   const totalCustomers = data?.items.reduce((sum, item) => sum + item.customers, 0) || 0
@@ -860,13 +885,15 @@ function Resolution() {
   const [tab, setTab] = useState<'pending' | 'records' | 'audit'>('pending')
   const [offset, setOffset] = useState(0)
   const [recordSearch, setRecordSearch] = useState('')
-  const params = new URLSearchParams({ limit: '50', offset: String(offset), q: recordSearch })
+  const [candidateSearch, setCandidateSearch] = useState('')
+  const debouncedRecordSearch = useDebouncedValue(recordSearch)
+  const debouncedCandidateSearch = useDebouncedValue(candidateSearch)
+  const params = new URLSearchParams({ limit: '50', offset: String(offset), q: debouncedRecordSearch })
   const reviews = useApi<{ items: any[]; count: number; total: number }>(tab === 'pending' ? '/api/resolutions?status=pending&limit=100' : '')
   const pendingCount = useApi<{ total: number }>('/api/resolutions?status=pending&limit=1')
   const records = useApi<{ items: any[]; count: number; total: number; limit: number; offset: number }>(tab === 'records' ? `/api/records?${params}` : '')
   const audit = useApi<{ items: any[]; count: number; total: number }>(tab === 'audit' ? '/api/review-audit?limit=100' : '')
   const [pendingId, setPendingId] = useState<number | null>(null)
-  const [candidateSearch, setCandidateSearch] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [decisionMessage, setDecisionMessage] = useState<string | null>(null)
   const [scanMessage, setScanMessage] = useState<string | null>(null)
@@ -875,7 +902,7 @@ function Resolution() {
   const visibleReviews = reviews.data?.items.filter((item: any) => (
     `${item.left.name} ${item.right.name} ${item.left.source} ${item.right.source}`
       .toLocaleLowerCase()
-      .includes(candidateSearch.trim().toLocaleLowerCase())
+      .includes(debouncedCandidateSearch.trim().toLocaleLowerCase())
   )) || []
   async function decide(item: any, status: 'approved' | 'rejected') {
     const hasConflicts = item.contradictions.length > 0
@@ -923,11 +950,33 @@ function Resolution() {
       action={<div className="resolution-actions"><span className="review-count"><GitBranch size={14} />{pendingCount.data?.total ?? '—'} awaiting review</span><button className="button secondary" onClick={runScan} disabled={scanning}><GitBranch size={14} />{scanning ? 'Scanning…' : 'Run resolution scan'}</button></div>} />
     <div className="resolution-notice"><ShieldCheck size={17} /><div><b>Weak signals never merge records automatically</b><span>Shared addresses and generic email domains are not treated as sufficient identity evidence. Conflicts are called out for analyst review.</span></div></div>
     <div className="resolution-tabs" role="tablist" aria-label="Resolution centre views">
-      {([['pending', 'Pending matches'], ['records', 'Imported records'], ['audit', 'Review audit']] as const).map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setTab(key); setOffset(0) }}>{label}</button>)}
+      {([['pending', 'Pending matches'], ['records', 'Imported records'], ['audit', 'Review audit']] as const).map(([key, label]) => <button
+        key={key}
+        type="button"
+        role="tab"
+        tabIndex={tab === key ? 0 : -1}
+        aria-selected={tab === key}
+        className={tab === key ? 'active' : ''}
+        onClick={() => { setTab(key); setOffset(0) }}
+        onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          const tabs = ['pending', 'records', 'audit'] as const
+          const currentIndex = tabs.indexOf(tab)
+          const nextIndex = event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? tabs.length - 1
+              : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+          setTab(tabs[nextIndex])
+          setOffset(0)
+          window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`button[role="tab"][aria-selected="true"]`)?.focus())
+        }}
+      >{label}</button>)}
     </div>
-    {actionError && <div className="inline-error">{actionError}</div>}
-    {decisionMessage && <div className="scan-success">{decisionMessage}</div>}
-    {scanMessage && <div className="scan-success">{scanMessage}</div>}
+    {actionError && <div className="inline-error" role="alert">{actionError}</div>}
+    {decisionMessage && <div className="scan-success" role="status" aria-live="polite">{decisionMessage}</div>}
+    {scanMessage && <div className="scan-success" role="status" aria-live="polite">{scanMessage}</div>}
     {tab === 'pending' && <div className="resolution-filter"><Search size={15} /><input value={candidateSearch} onChange={event => setCandidateSearch(event.target.value)} placeholder="Find a candidate by company or source…" /></div>}
     <LoadState loading={current.loading} error={current.error}>{tab === 'pending' && reviews.data && <section className="resolution-list">
       {!visibleReviews.length && <div className="panel empty-state">{reviews.data.items.length ? 'No pending candidates match this search.' : 'No potential matches are waiting for review. Run a resolution scan to generate candidates from available signals.'}</div>}
