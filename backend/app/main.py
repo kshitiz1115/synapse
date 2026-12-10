@@ -884,9 +884,12 @@ def leads(
             anchor = customers[anchor_index]
             similarity = float(peer_scores[anchor_index])
             revenue_bonus = min(0.08, anchor.annual_revenue / 225_000_000)
-            score = min(0.94, similarity * 0.85 + revenue_bonus)
+            profile_contribution = similarity * 0.85
+            uncapped_score = profile_contribution + revenue_bonus
+            score = min(0.94, uncapped_score)
             evidence = [f"{similarity:.0%} profile similarity to {anchor.name}"]
             matching_fields = []
+            unmatched_fields = []
             for label, left, right in (
                 ("Industry", prospect.industry, anchor.industry),
                 ("City", prospect.city, anchor.city),
@@ -896,19 +899,95 @@ def leads(
                 if left == right:
                     evidence.append(f"Shared {label.lower()}: {left}")
                     matching_fields.append(label)
+                else:
+                    unmatched_fields.append({
+                        "attribute": label,
+                        "prospect_value": left,
+                        "reference_value": right,
+                    })
             evidence.append(f"Reference account · {anchor.name} · ₹{anchor.annual_revenue / 1_000_000:.1f}M annual revenue")
             components = {"profile_similarity": round(similarity, 4), "reference_revenue_bonus": round(revenue_bonus, 4)}
+            score_breakdown = {
+                "profile_similarity_contribution": round(profile_contribution, 4),
+                "positive_adjustments": round(revenue_bonus, 4),
+                "negative_adjustments": 0.0,
+                "uncapped_score": round(uncapped_score, 4),
+                "final_bounded_score": round(score, 4),
+                "score_cap": 0.94,
+            }
+            limiting_factors = []
+            if unmatched_fields:
+                comparisons = "; ".join(
+                    f"{field['attribute']}: {field['prospect_value'] or 'unknown'} vs {field['reference_value'] or 'unknown'}"
+                    for field in unmatched_fields
+                )
+                limiting_factors.append({
+                    "type": "no_additional_contribution",
+                    "label": "Profile fields without a shared feature",
+                    "detail": f"{comparisons}. These fields did not add another cosine-similarity feature to this comparison.",
+                })
+            missing_attributes = [
+                label
+                for label, value in (
+                    ("GSTIN", prospect.gstin),
+                    ("email", prospect.email),
+                    ("phone", prospect.phone),
+                    ("address", prospect.address),
+                    ("industry", prospect.industry),
+                    ("city", prospect.city),
+                    ("district", prospect.district),
+                    ("PIN code", prospect.pincode),
+                )
+                if not value or not str(value).strip()
+            ]
+            if missing_attributes:
+                limiting_factors.append({
+                    "type": "missing_information",
+                    "label": "Unavailable profile attributes",
+                    "detail": f"{', '.join(missing_attributes)} unavailable or unverified. Missing values are not treated as mismatches.",
+                })
+            limiting_factors.append({
+                "type": "partial_evidence",
+                "label": "Partial profile similarity",
+                "detail": f"{len(matching_fields)} of 4 compared profile features are shared with the reference account.",
+            })
+            limiting_factors.append({
+                "type": "no_additional_contribution",
+                "label": "Revenue adjustment scope",
+                "detail": f"The formula uses only the reference account's annual revenue; the prospect's revenue does not add an adjustment.",
+            })
+            if uncapped_score > 0.94:
+                limiting_factors.append({
+                    "type": "bounded_adjustment",
+                    "label": "Final score ceiling",
+                    "detail": "The uncapped score exceeds 94%, so the displayed final score is bounded at 94%.",
+                })
         else:
             anchor = None
             score = 0.0
             evidence = ["No high-value customer profiles are available for comparison"]
             matching_fields = []
             components = {"profile_similarity": 0.0, "reference_revenue_bonus": 0.0}
+            score_breakdown = {
+                "profile_similarity_contribution": 0.0,
+                "positive_adjustments": 0.0,
+                "negative_adjustments": 0.0,
+                "uncapped_score": 0.0,
+                "final_bounded_score": 0.0,
+                "score_cap": 0.94,
+            }
+            limiting_factors = [{
+                "type": "missing_information",
+                "label": "No comparison reference",
+                "detail": "No high-value customer profile is available, so profile and revenue adjustments could not be calculated.",
+            }]
         results.append({
             **company_record(prospect),
             "score": round(score, 2),
             "score_type": "heuristic_similarity_rank",
             "score_components": components,
+            "score_breakdown": score_breakdown,
+            "limiting_factors": limiting_factors,
             "matching_fields": matching_fields,
             "reference_company": anchor.name if anchor else None,
             "reference_company_id": anchor.id if anchor else None,

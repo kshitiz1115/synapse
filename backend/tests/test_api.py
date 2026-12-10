@@ -227,6 +227,27 @@ def test_leads_are_prospects_with_reference_evidence_and_rank_order(client):
     assert [item["score"] for item in data["items"]] == sorted(
         [item["score"] for item in data["items"]], reverse=True
     )
+    for item in data["items"]:
+        breakdown = item["score_breakdown"]
+        assert breakdown["negative_adjustments"] == 0.0
+        uncapped = round(
+            breakdown["profile_similarity_contribution"]
+            + breakdown["positive_adjustments"],
+            4,
+        )
+        assert breakdown["uncapped_score"] == uncapped
+        assert breakdown["final_bounded_score"] == round(min(0.94, uncapped), 4)
+        assert item["limiting_factors"]
+        assert all(
+            factor["type"] in {
+                "negative_evidence",
+                "partial_evidence",
+                "missing_information",
+                "no_additional_contribution",
+                "bounded_adjustment",
+            }
+            for factor in item["limiting_factors"]
+        )
     assert "not a trained probability" in data["score_explanation"]
 
 

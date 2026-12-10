@@ -860,7 +860,24 @@ function LeadDiscovery() {
       <div className="lead-card-top"><div className="company-logo">{lead.name.slice(0, 1)}</div><span className="lead-rank">#{String(index + 1).padStart(2, '0')}</span></div>
       <h3>{lead.name}</h3><span className="lead-industry">{lead.industry}</span><div className="lead-location"><MapPin size={13} />{lead.city} · {lead.pincode}</div>
       <div className="lead-score-line"><span>Heuristic ranking score</span><b>{Math.round(lead.score * 100)}%</b></div><div className="score-bar"><i style={{ width: `${lead.score * 100}%` }} /></div>
-      {selected === lead.id && <div className="lead-evidence"><span>WHY THIS RANKING?</span><p><Check size={13} />Reference customer: {lead.reference_company || 'none'}.</p><p><Check size={13} />Source records: prospect {lead.source_record_id || 'Unknown'} · reference {lead.reference_source_record_id || 'Unknown'}.</p><p><Check size={13} />Profile similarity component: {Math.round(lead.score_components.profile_similarity * 100)}%; bounded reference-revenue adjustment: {Math.round(lead.score_components.reference_revenue_bonus * 100)} points.</p>{lead.evidence.map((item: string) => <p key={item}><Check size={13} />{item}</p>)}<span className="inferred-label">INFERRED · SYNTHETIC REFERENCE DATA · NOT A PROBABILITY</span></div>}
+      {selected === lead.id && <div className="lead-evidence">
+        <span>WHY THIS RANKING?</span>
+        <p><Check size={13} />Reference customer: {lead.reference_company || 'none'}.</p>
+        <p><Check size={13} />Source records: prospect {lead.source_record_id || 'Unknown'} · reference {lead.reference_source_record_id || 'Unknown'}.</p>
+        {lead.evidence.map((item: string) => <p key={item}><Check size={13} />{item}</p>)}
+        {lead.score_breakdown && <div className="lead-score-breakdown">
+          <b>Score breakdown</b>
+          <span><i>Profile × 85%</i><strong>{Math.round(lead.score_breakdown.profile_similarity_contribution * 100)} pts</strong></span>
+          <span><i>Positive revenue adjustment</i><strong>+{Math.round(lead.score_breakdown.positive_adjustments * 100)} pts</strong></span>
+          <span><i>Negative adjustments</i><strong>{Math.round(lead.score_breakdown.negative_adjustments * 100)} pts</strong></span>
+          <span className="lead-score-final"><i>Final bounded score</i><strong>{Math.round(lead.score * 100)}%</strong></span>
+        </div>}
+        {lead.limiting_factors?.length > 0 && <div className="lead-limitations">
+          <span>WHAT LIMITS THIS SCORE?</span>
+          {lead.limiting_factors.map((factor: any) => <p key={`${factor.type}-${factor.label}`}><span className="limitation-marker" /><b>{factor.label}</b><small>{factor.detail}</small></p>)}
+        </div>}
+        <span className="inferred-label">INFERRED · SYNTHETIC REFERENCE DATA · NOT A PROBABILITY</span>
+      </div>}
       <div className="lead-card-foot"><span>Prospect · click for ranking evidence</span><Target size={14} /></div>
     </button>)}</div>}</LoadState>
   </>
