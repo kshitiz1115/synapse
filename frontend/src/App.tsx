@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   Activity, BadgeIndianRupee, Boxes, Building2,
   Check, CircleDot, Clock3, Database, Download,
@@ -10,7 +11,8 @@ import {
   Tooltip, XAxis, YAxis,
 } from 'recharts'
 import {
-  Background, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, type Node,
+  Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider,
+  useReactFlow, type Edge, type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
@@ -96,6 +98,7 @@ function navigateTo(section: Section) {
 function App() {
   const [active, setActive] = useState<Section>('Overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const reduceMotion = useReducedMotion()
   useEffect(() => {
     const handleNavigation = (event: Event) => setActive((event as CustomEvent<Section>).detail)
     window.addEventListener('synapse-nav', handleNavigation)
@@ -113,7 +116,7 @@ function App() {
         <nav className="navigation">
           {navigation.map((item, index) => <div key={item.name}>
             {item.section && <div className="nav-section">{item.section}</div>}
-            <button className={`nav-item ${active === item.name ? 'active' : ''}`} onClick={() => { setActive(item.name); setSidebarOpen(false) }}>
+            <button type="button" className={`nav-item ${active === item.name ? 'active' : ''}`} onClick={() => { setActive(item.name); setSidebarOpen(false) }}>
               <item.icon size={17} strokeWidth={1.8} /><span>{item.name}</span>
               {active === item.name && <span className="nav-active-mark" />}
             </button>
@@ -124,10 +127,10 @@ function App() {
           <div className="profile"><div className="profile-avatar">D</div><div><b>Demo operator</b><small>Local demo · no authentication</small></div></div>
         </div>
       </aside>
-      {sidebarOpen && <button className="mobile-scrim" onClick={() => setSidebarOpen(false)} aria-label="Close navigation" />}
+      {sidebarOpen && <button type="button" className="mobile-scrim" onClick={() => setSidebarOpen(false)} aria-label="Close navigation" />}
       <main className="main-area">
         <header className="topbar">
-          <button className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
+          <button type="button" className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><b>{active}</b></div>
           <div className="topbar-right">
             <span className="topbar-date">{currentDate()}</span>
@@ -135,14 +138,25 @@ function App() {
           </div>
         </header>
         <div className="page-content">
-          {active === 'Overview' && <Dashboard />}
-          {active === 'Field account brief' && <FieldBrief />}
-          {active === 'Customer intelligence' && <Customers />}
-          {active === 'Knowledge graph' && <KnowledgeGraph />}
-          {active === 'Territory intelligence' && <Territories />}
-          {active === 'Lead discovery' && <LeadDiscovery />}
-          {active === 'Next-need prediction' && <NextNeed />}
-          {active === 'Data & resolution' && <Resolution />}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={active}
+              className="module-page"
+              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {active === 'Overview' && <Dashboard />}
+              {active === 'Field account brief' && <FieldBrief />}
+              {active === 'Customer intelligence' && <Customers />}
+              {active === 'Knowledge graph' && <KnowledgeGraph />}
+              {active === 'Territory intelligence' && <Territories />}
+              {active === 'Lead discovery' && <LeadDiscovery />}
+              {active === 'Next-need prediction' && <NextNeed />}
+              {active === 'Data & resolution' && <Resolution />}
+            </motion.div>
+          </AnimatePresence>
           <footer className="page-footer"><span>SYNAPSE INTELLIGENCE · PRIVATE PREVIEW</span><span>All records shown are synthetic demo data</span></footer>
         </div>
       </main>
@@ -160,16 +174,17 @@ function LoadState({ loading, error, children }: { loading: boolean; error: stri
   return <>{children}</>
 }
 
-const chartColors = ['#9b8cff', '#59b8ff', '#39d6bb', '#f4b65d', '#fb7c8b', '#7586a9', '#68cb83', '#dc83ef']
+const chartColors = ['#243b55', '#f28c45', '#c9b99f', '#d96f32', '#142b46', '#e8dcc5', '#7792a8', '#a87545']
 const money = (value: number) => `₹${(value / 1_000_000).toFixed(1)}M`
 const comma = (value: number) => new Intl.NumberFormat('en-IN').format(value)
 
 function Dashboard() {
   const { data, loading, error } = useApi<DashboardData>('/api/dashboard')
   const scenario = useApi<any>('/api/demo/scenario')
+  const reduceMotion = useReducedMotion()
   const metrics = data?.metrics
   const cards = [
-    { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'purple', note: 'Synthetic imported records' },
+    { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'navy', note: 'Synthetic imported records' },
     { label: 'Resolved identities', value: metrics?.resolved_identities, icon: ShieldCheck, tone: 'blue', note: 'Distinct identity groups' },
     { label: 'Potential duplicates', value: metrics?.potential_duplicates, icon: GitBranch, tone: 'amber', note: 'Awaiting analyst review' },
     { label: 'Leads discovered', value: metrics?.leads_discovered, icon: Target, tone: 'green', note: 'Synthetic prospect records' },
@@ -179,16 +194,23 @@ function Dashboard() {
       action={<a className="button secondary" href={`${API_URL}/api/dashboard/export`}><Download size={15} /> Export JSON</a>} />
     <LoadState loading={loading} error={error}>
       {data && <>
-        <div className="metric-grid">{cards.map(card => <div className="metric-card" key={card.label}>
+        <div className="metric-grid">{cards.map((card, index) => <motion.article
+          className="metric-card"
+          key={card.label}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.28, delay: reduceMotion ? 0 : index * 0.045, ease: [0.22, 1, 0.36, 1] }}
+          whileHover={reduceMotion ? undefined : { y: -2 }}
+        >
           <div className="metric-top"><span>{card.label}</span><div className={`metric-icon ${card.tone}`}><card.icon size={17} /></div></div>
           <div className="metric-value">{card.value?.toLocaleString('en-IN') ?? '—'}</div>
           <div className="metric-bottom"><span>{card.note}</span></div>
-        </div>)}</div>
+        </motion.article>)}</div>
         <section className="panel demo-journey">
           <div className="demo-journey-copy">
             <span className="demo-dataset-badge"><Database size={12} /> DEMO DATASET</span>
-            <h2>{scenario.data?.scenario || 'Apex Robotics identity-resolution journey'}</h2>
-            <p>{scenario.loading ? 'Loading the seeded scenario…' : scenario.error || 'Follow the synthetic source records from conflicting match signals through human review to evidence-backed account intelligence.'}</p>
+            <h2>{scenario.data?.scenario || 'From fragmented data to sales action'}</h2>
+            <p>{scenario.loading ? 'Loading the seeded scenario…' : scenario.error || 'Fragmented records become a resolved business identity, connected customer intelligence and evidence-backed sales insight.'}</p>
             {scenario.data && <div className="demo-record-summary">
               <span>{scenario.data.fragment_records.length} fragmented records</span>
               <span>{scenario.data.similar_but_distinct_company.name} · similar, separate business</span>
@@ -196,11 +218,11 @@ function Dashboard() {
             </div>}
           </div>
           <div className="demo-journey-steps">
-            <button onClick={() => navigateTo('Customer intelligence')}><b>01</b><span>Inspect records</span></button>
-            <button onClick={() => navigateTo('Data & resolution')}><b>02</b><span>Resolve identity</span></button>
-            <button onClick={() => navigateTo('Knowledge graph')}><b>03</b><span>Explore evidence</span></button>
-            <button onClick={() => navigateTo('Lead discovery')}><b>04</b><span>Rank prospects</span></button>
-            <button onClick={() => navigateTo('Next-need prediction')}><b>05</b><span>Predict next need</span></button>
+            <button type="button" onClick={() => navigateTo('Customer intelligence')}><b>01</b><span>Fragmented data</span></button>
+            <button type="button" onClick={() => navigateTo('Data & resolution')}><b>02</b><span>Identity resolution</span></button>
+            <button type="button" onClick={() => navigateTo('Knowledge graph')}><b>03</b><span>Unified intelligence</span></button>
+            <button type="button" onClick={() => navigateTo('Lead discovery')}><b>04</b><span>Discovery & ranking</span></button>
+            <button type="button" onClick={() => navigateTo('Next-need prediction')}><b>05</b><span>Sales insight</span></button>
           </div>
         </section>
         <div className="overview-grid">
@@ -359,6 +381,7 @@ function FieldBrief() {
 
 function FieldBriefCard({ detail }: { detail: FieldBriefDetail }) {
   const { company, identity_summary: identity } = detail
+  const reduceMotion = useReducedMotion()
   const identityRecordIds = new Set(detail.identity_records.map(record => record.id))
   const approvedMatch = detail.identity_conflicts.find(review =>
     review.status === 'approved'
@@ -372,10 +395,21 @@ function FieldBriefCard({ detail }: { detail: FieldBriefDetail }) {
     ? `Ask whether ${recommendation.product} is part of the account’s upcoming plans. This is a predicted signal, not confirmed demand.`
     : 'Unknown — there is not enough purchase or interaction evidence for a supported next action.'
 
-  return <section className="field-brief panel" aria-label={`Field account brief for ${company.name}`}>
+  return <motion.section
+    className="field-brief panel"
+    aria-label={`Field account brief for ${company.name}`}
+    initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: reduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+  >
     <header className="field-brief-heading">
       <div className="company-logo large">{company.name.slice(0, 1)}</div>
-      <div><span className="demo-dataset-badge">DEMO DATASET · SYNTHETIC</span><h2>{company.name}</h2><p>{company.industry || 'Industry unknown'} · {company.city || 'Location unknown'}, India · {company.is_prospect ? 'Prospect' : 'Customer'}</p></div>
+      <div>
+        <span className="demo-dataset-badge">DEMO DATASET · SYNTHETIC</span>
+        <h2>{company.name}</h2>
+        <p>{company.industry || 'Industry unknown'} · {company.city || 'Location unknown'}, India · {company.is_prospect ? 'Prospect' : 'Customer'}</p>
+        <p className="field-brief-gstin">GSTIN · {company.gstin || 'Unknown'}</p>
+      </div>
     </header>
     <div className="field-brief-identity">
       <div><span>IDENTITY</span><b>{identity.resolved ? 'Resolved source group' : 'Single source record'}</b><small>{identity.record_count} preserved source record{identity.record_count === 1 ? '' : 's'} · {company.identity_group}</small></div>
@@ -415,7 +449,7 @@ function FieldBriefCard({ detail }: { detail: FieldBriefDetail }) {
         <small>Observed {new Date(item.observed_at).toLocaleString('en-IN')} · updated {new Date(item.updated_at).toLocaleString('en-IN')} · source confidence {Math.round(item.confidence * 100)}%{item.contradictions.length ? ` · Contradictions: ${item.contradictions.join(', ')}` : ''}</small>
       </div>) : <p className="field-brief-unknown">Unknown — no claim evidence is linked to this account.</p>}
     </details>
-  </section>
+  </motion.section>
 }
 
 function CompanyProfile({ detail }: { detail: any }) {
@@ -478,9 +512,19 @@ function IntelligenceNode({ data }: { data: GraphNodeData }) {
 const nodeTypes = { intel: IntelligenceNode }
 const graphTypes = ['company', 'person', 'location', 'order', 'product'] as const
 function KnowledgeGraph() {
+  return <ReactFlowProvider><KnowledgeGraphWorkspace /></ReactFlowProvider>
+}
+
+function KnowledgeGraphWorkspace() {
   const companies = useApi<{ items: Company[] }>('/api/companies?prospects=false&limit=100')
   const scenario = useApi<any>('/api/demo/scenario')
   const [companyId, setCompanyId] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [layoutMode, setLayoutMode] = useState<'default' | 'radial'>('default')
+  const [expandedNodeId, setExpandedNodeId] = useState<string | null>(null)
+  const reduceMotion = useReducedMotion()
+  const { fitView, setCenter } = useReactFlow()
   useEffect(() => {
     if (!companyId && scenario.data?.customer?.id) setCompanyId(scenario.data.customer.id)
   }, [companyId, scenario.data])
@@ -488,25 +532,62 @@ function KnowledgeGraph() {
   const [selectedNode, setSelectedNode] = useState<any>(null)
   const [selectedEdge, setSelectedEdge] = useState<any>(null)
   const [visibleTypes, setVisibleTypes] = useState<string[]>([...graphTypes])
-  const nodes: Node<GraphNodeData>[] = useMemo(() => (graph.data?.nodes || []).map((node: any, index: number) => {
-    const priorNodes = graph.data.nodes.slice(0, index)
-    const companyIndex = priorNodes.filter((item: any) => item.type === 'company').length
-    const personIndex = priorNodes.filter((item: any) => item.type === 'person').length
-    const orderIndex = priorNodes.filter((item: any) => item.type === 'order').length
-    const productIndex = priorNodes.filter((item: any) => item.type === 'product').length
-    const position = node.type === 'company'
-      ? { x: 310, y: 180 + companyIndex * 170 }
-      : node.type === 'location'
-        ? { x: 640, y: 160 + companyIndex * 170 }
-        : node.type === 'person'
-          ? { x: 15, y: 35 + personIndex * 120 }
-          : node.type === 'order'
-            ? { x: 310, y: 30 + orderIndex * 105 }
-            : { x: 650, y: 30 + productIndex * 125 }
+  useEffect(() => {
+    setSelectedNode(null)
+    setSelectedEdge(null)
+    setExpandedNodeId(null)
+  }, [companyId])
+
+  const searchMatches = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase()
+    if (!needle) return []
+    return (graph.data?.nodes || []).filter((node: any) => {
+      const searchable = [
+        node.label,
+        node.description,
+        node.source_record_id,
+        node.source,
+        ...Object.values(node.details || {}).map(value => String(value)),
+      ].join(' ').toLocaleLowerCase()
+      return searchable.includes(needle)
+    }).slice(0, 8)
+  }, [graph.data, search])
+
+  const baseNodes: Node<GraphNodeData>[] = useMemo(() => (graph.data?.nodes || []).map((node: any, index: number) => {
+    let position: { x: number; y: number }
+    if (layoutMode === 'radial') {
+      const companyNodes = (graph.data.nodes as any[]).filter((item: any) => item.type === 'company')
+      const selectedIndex = companyNodes.findIndex((item: any) => item.id === (selectedNode?.id || companyNodes[0]?.id))
+      const centerId = selectedNode?.id || companyNodes[Math.max(0, selectedIndex)]?.id
+      if (node.id === centerId) {
+        position = { x: 420, y: 260 }
+      } else {
+        const radialNodes = (graph.data.nodes as any[]).filter((item: any) => item.id !== centerId)
+        const radialIndex = radialNodes.findIndex((item: any) => item.id === node.id)
+        const angle = (2 * Math.PI * radialIndex) / Math.max(radialNodes.length, 1) - Math.PI / 2
+        position = { x: 420 + Math.cos(angle) * 300, y: 260 + Math.sin(angle) * 210 }
+      }
+    } else {
+      const priorNodes = graph.data.nodes.slice(0, index)
+      const companyIndex = priorNodes.filter((item: any) => item.type === 'company').length
+      const personIndex = priorNodes.filter((item: any) => item.type === 'person').length
+      const orderIndex = priorNodes.filter((item: any) => item.type === 'order').length
+      const productIndex = priorNodes.filter((item: any) => item.type === 'product').length
+      position = node.type === 'company'
+        ? { x: 310, y: 180 + companyIndex * 170 }
+        : node.type === 'location'
+          ? { x: 640, y: 160 + companyIndex * 170 }
+          : node.type === 'person'
+            ? { x: 15, y: 35 + personIndex * 120 }
+            : node.type === 'order'
+              ? { x: 310, y: 30 + orderIndex * 105 }
+              : { x: 650, y: 30 + productIndex * 125 }
+    }
     return {
       id: node.id,
       type: 'intel',
       position,
+      className: selectedNode?.id === node.id ? 'graph-node-selected' : '',
       data: {
         label: node.label,
         description: node.description,
@@ -517,7 +598,23 @@ function KnowledgeGraph() {
         details: node.details || {},
       },
     }
-  }).filter((node: Node<GraphNodeData>) => visibleTypes.includes(node.data.kind)), [graph.data, visibleTypes])
+  }), [graph.data, layoutMode, selectedNode])
+
+  const expandedNodeIds = useMemo(() => {
+    if (!expandedNodeId) return null
+    const neighbors = new Set<string>([expandedNodeId])
+    for (const edge of graph.data?.edges || []) {
+      if (edge.source === expandedNodeId) neighbors.add(edge.target)
+      if (edge.target === expandedNodeId) neighbors.add(edge.source)
+    }
+    return neighbors
+  }, [expandedNodeId, graph.data])
+
+  const nodes: Node<GraphNodeData>[] = useMemo(() => baseNodes.filter((node: Node<GraphNodeData>) => {
+    if (!visibleTypes.includes(node.data.kind)) return false
+    if (expandedNodeIds) return expandedNodeIds.has(node.id)
+    return true
+  }), [baseNodes, visibleTypes, expandedNodeIds])
   const visibleNodeIds = useMemo(() => new Set(nodes.map(node => node.id)), [nodes])
   const edges: Edge<{ evidence: string; confidence: number | null; confidence_type?: string | null; source_record_id: string | null }>[] = useMemo(() => (graph.data?.edges || []).filter(
     (edge: any) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target),
@@ -526,23 +623,134 @@ function KnowledgeGraph() {
     source: edge.source,
     target: edge.target,
     label: edge.label,
+    selected: selectedEdge?.id === edge.id,
     data: { evidence: edge.evidence, confidence: edge.confidence, confidence_type: edge.confidence_type, source_record_id: edge.source_record_id },
-    animated: false, style: { stroke: '#4f5b77', strokeWidth: 1.4 },
-    labelStyle: { fill: '#9da7bd', fontSize: 10 }, labelBgStyle: { fill: '#11151f', fillOpacity: 0.95 },
-  })), [graph.data, visibleNodeIds])
+    animated: selectedEdge?.id === edge.id,
+    style: {
+      stroke: selectedEdge?.id === edge.id
+        ? '#f28c45'
+        : selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id
+          ? '#c9b99f'
+          : '#243b55',
+      strokeWidth: selectedEdge?.id === edge.id || (selectedNode && (edge.source === selectedNode.id || edge.target === selectedNode.id)) ? 2.4 : 1.2,
+      opacity: selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id ? 0.28 : 0.82,
+    },
+    labelStyle: { fill: '#243b55', fontSize: 11, fontWeight: 700 }, labelBgStyle: { fill: '#fffaf2', fillOpacity: 0.96 },
+  })), [graph.data, visibleNodeIds, selectedNode, selectedEdge])
+
+  useEffect(() => {
+    if (selectedNode) {
+      const nodePosition = baseNodes.find(node => node.id === selectedNode.id)?.position
+      if (nodePosition) setCenter(nodePosition.x + 87, nodePosition.y + 34, { zoom: 1.08, duration: reduceMotion ? 0 : 280 })
+    }
+  }, [selectedNode, baseNodes, setCenter, reduceMotion])
+
   const toggleType = (type: string) => setVisibleTypes(current => current.includes(type)
     ? current.filter(item => item !== type)
     : [...current, type])
+
+  const resetGraph = () => {
+    setSelectedNode(null)
+    setSelectedEdge(null)
+    setExpandedNodeId(null)
+    setVisibleTypes([...graphTypes])
+    setSearch('')
+    setSearchOpen(false)
+    fitView({ padding: 0.18, duration: reduceMotion ? 0 : 280 })
+  }
+
+  const selectSearchNode = (node: any) => {
+    setSearch(node.label)
+    setSearchOpen(false)
+    setSelectedEdge(null)
+    setSelectedNode({
+      id: node.id,
+      data: {
+        label: node.label,
+        description: node.description,
+        source: node.source,
+        source_record_id: node.source_record_id,
+        confidence: node.confidence,
+        kind: node.type,
+        details: node.details || {},
+      },
+    })
+  }
+
+  const expandSelected = () => {
+    if (!selectedNode) return
+    setExpandedNodeId(selectedNode.id)
+    setVisibleTypes([...graphTypes])
+    setTimeout(() => fitView({ padding: 0.18, duration: reduceMotion ? 0 : 280 }), 80)
+  }
+
+  const sourceTargetForEdge = (edge: Edge<any>) => {
+    const nodeMap = new Map<string, any>(
+      ((graph.data?.nodes || []) as any[]).map((node: any) => [node.id, node]),
+    )
+    return {
+      source: nodeMap.get(edge.source)?.label || edge.source,
+      target: nodeMap.get(edge.target)?.label || edge.target,
+    }
+  }
+
   return <>
     <PageTitle eyebrow="CONNECTED CUSTOMER KNOWLEDGE" title="Knowledge graph" description="Explore company, people, location, order, and product relationships from synthetic backend records."
       action={<select className="select-control graph-select" value={companyId ?? ''} onChange={event => setCompanyId(Number(event.target.value))}>{companies.data?.items.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}</select>} />
-    <div className="graph-type-filters" aria-label="Filter graph node types">{graphTypes.map(type => <button key={type} className={visibleTypes.includes(type) ? 'active' : ''} aria-pressed={visibleTypes.includes(type)} onClick={() => toggleType(type)}>{type}</button>)}</div>
+    <div className="graph-toolbar">
+      <div className="graph-search">
+        <Search size={16} />
+        <input
+          value={search}
+          onChange={event => { setSearch(event.target.value); setSearchOpen(true) }}
+          onFocus={() => setSearchOpen(true)}
+          placeholder="Search this graph by name, GSTIN, order or source…"
+          aria-label="Search current graph"
+        />
+        {searchOpen && search.trim() && <motion.div
+          className="graph-search-results"
+          initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18 }}
+        >
+          {searchMatches.length ? searchMatches.map((node: any) => <button type="button" key={node.id} onClick={() => selectSearchNode(node)}>
+            <span>{node.type}</span><b>{node.label}</b><small>{node.description}</small>
+          </button>) : <div className="graph-search-empty">No entities match this graph search.</div>}
+        </motion.div>}
+      </div>
+      <div className="graph-layout-controls">
+        <label htmlFor="graph-layout">LAYOUT</label>
+        <select id="graph-layout" className="select-control" value={layoutMode} onChange={event => setLayoutMode(event.target.value as 'default' | 'radial')}>
+          <option value="default">Default hierarchy</option>
+          <option value="radial">Radial focus</option>
+        </select>
+        <button type="button" className="button secondary" onClick={resetGraph}>Reset view</button>
+      </div>
+    </div>
+    <div className="graph-filter-row">
+      <div className="graph-type-filters" aria-label="Filter graph node types">{graphTypes.map(type => <button type="button" key={type} className={visibleTypes.includes(type) ? 'active' : ''} aria-pressed={visibleTypes.includes(type)} onClick={() => toggleType(type)}>{type}</button>)}</div>
+      <div className="graph-action-row">
+        <button type="button" className="button secondary" disabled={!selectedNode} onClick={expandSelected}>Expand selected</button>
+        <button type="button" className="button secondary" disabled={!selectedNode && !selectedEdge && !expandedNodeId} onClick={() => { setSelectedNode(null); setSelectedEdge(null); setExpandedNodeId(null) }}>Clear selection</button>
+      </div>
+    </div>
     <LoadState loading={companies.loading || scenario.loading || graph.loading} error={companies.error || scenario.error || graph.error}>{graph.data && <div className="graph-workspace">
-      <div className="graph-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18 }} onNodeClick={(_, node) => { setSelectedNode(node); setSelectedEdge(null) }} onEdgeClick={(_, edge) => { setSelectedEdge(edge); setSelectedNode(null) }}>
-        <Background color="#292f3e" gap={24} size={1} /><Controls /><MiniMap nodeColor={node => node.type === 'intel' ? '#8e7dff' : '#59647c'} maskColor="rgba(10,12,18,0.65)" />
+      <div className="graph-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18 }} onNodeClick={(_, node) => { setSelectedEdge(null); setSelectedNode(node) }} onEdgeClick={(_, edge) => { setSelectedNode(null); setSelectedEdge(edge) }} onPaneClick={() => { setSelectedNode(null); setSelectedEdge(null) }}>
+        <Background color="#c9b99f" gap={24} size={1} /><Controls showInteractive={false} /><MiniMap pannable zoomable nodeColor={node => node.type === 'intel' ? '#243b55' : '#243b55'} maskColor="rgba(232,220,197,0.74)" />
       </ReactFlow></div>
-      <aside className="graph-inspector"><div className="eyebrow">GRAPH INSPECTOR</div><h2>{selectedEdge?.label || selectedNode?.data.label || 'Select a node or link'}</h2>
+      <motion.aside
+        className="graph-inspector"
+        key={selectedEdge?.id || selectedNode?.id || 'empty'}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div className="eyebrow">GRAPH INSPECTOR</div>
+        <h2>{selectedEdge?.label || selectedNode?.data.label || 'Select a node or link'}</h2>
         {selectedEdge ? <>
+          {(() => { const endpoints = sourceTargetForEdge(selectedEdge); return <>
+            <div className="inspector-fact"><span>DIRECTION</span><b>{endpoints.source} → {endpoints.target}</b></div>
+          </> })()}
           <div className="inspector-fact"><span>RELATIONSHIP</span><b>{selectedEdge.label}</b></div>
           <div className="inspector-fact"><span>EDGE EVIDENCE</span><b>{selectedEdge.data.evidence}</b></div>
           <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedEdge.data.source_record_id || 'Unknown'}</b></div>
@@ -553,10 +761,15 @@ function KnowledgeGraph() {
           <div className="inspector-fact"><span>DATA SOURCE</span><b>{selectedNode.data.source}</b></div>
           <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedNode.data.source_record_id || 'Unknown'}</b></div>
           <div className="inspector-fact"><span>SOURCE CONFIDENCE</span><b>{selectedNode.data.confidence == null ? 'Unknown' : `${Math.round(selectedNode.data.confidence * 100)}%`}</b></div>
+          {selectedNode.data.kind === 'company' && <button type="button" className="button primary graph-expand-action" onClick={expandSelected}>Explore connected records</button>}
+          {selectedNode.data.kind === 'person' && <button type="button" className="button secondary graph-expand-action" onClick={expandSelected}>Explore person connections</button>}
+          {selectedNode.data.kind === 'order' && <button type="button" className="button secondary graph-expand-action" onClick={expandSelected}>Show company and product</button>}
+          {selectedNode.data.kind === 'product' && <button type="button" className="button secondary graph-expand-action" onClick={expandSelected}>Show related orders</button>}
           {Object.entries(selectedNode.data.details).map(([key, value]) => <div className="inspector-fact" key={key}><span>{key.replace(/_/g, ' ').toUpperCase()}</span><b>{String(value)}</b></div>)}
         </> : <p className="muted-copy">Select a node for record details, or a link for its evidence and source confidence.</p>}
+        {expandedNodeId && <div className="graph-expanded-note">Expanded to directly connected entities only.</div>}
         <div className="synthetic-note"><i /> Graph is generated from synthetic backend records; confidence is source metadata, not a calibrated probability.</div>
-      </aside>
+      </motion.aside>
     </div>}</LoadState>
   </>
 }
