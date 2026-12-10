@@ -193,20 +193,27 @@ function Dashboard() {
   const scenario = useApi<any>('/api/demo/scenario')
   const reduceMotion = useReducedMotion()
   const metrics = data?.metrics
+  const revenuePeriod = data?.revenue_trend.length
+    ? `${data.revenue_trend[0].month} – ${data.revenue_trend[data.revenue_trend.length - 1].month}`
+    : 'No order months'
+  const industryAccountCount = data?.segments.reduce((sum, item) => sum + item.value, 0) || 0
   const cards = [
-    { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'navy', note: 'Synthetic imported records' },
-    { label: 'Resolved identities', value: metrics?.resolved_identities, icon: ShieldCheck, tone: 'blue', note: 'Distinct identity groups' },
-    { label: 'Potential duplicates', value: metrics?.potential_duplicates, icon: GitBranch, tone: 'amber', note: 'Awaiting analyst review' },
-    { label: 'Leads discovered', value: metrics?.leads_discovered, icon: Target, tone: 'green', note: 'Synthetic prospect records' },
+    { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'navy', note: 'Synthetic imported records', target: 'Customer intelligence' as Section },
+    { label: 'Resolved identities', value: metrics?.resolved_identities, icon: ShieldCheck, tone: 'blue', note: 'Distinct identity groups', target: 'Customer intelligence' as Section },
+    { label: 'Potential duplicates', value: metrics?.potential_duplicates, icon: GitBranch, tone: 'amber', note: 'Awaiting analyst review', target: 'Data & resolution' as Section },
+    { label: 'Leads discovered', value: metrics?.leads_discovered, icon: Target, tone: 'green', note: 'Synthetic prospect records', target: 'Lead discovery' as Section },
   ]
   return <>
     <PageTitle eyebrow={currentDate().toUpperCase()} title="Business overview" description="A unified view of your customer universe, identity health, and growth signals."
       action={<a className="button secondary" href={`${API_URL}/api/dashboard/export`}><Download size={15} /> Export JSON</a>} />
     <LoadState loading={loading} error={error}>
       {data && <>
-        <div className="metric-grid">{cards.map((card, index) => <motion.article
+        <div className="metric-grid">{cards.map((card, index) => <motion.button
+          type="button"
           className="metric-card"
           key={card.label}
+          aria-label={`Open ${card.target}: ${card.label}`}
+          onClick={() => navigateTo(card.target)}
           initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.28, delay: reduceMotion ? 0 : index * 0.045, ease: [0.22, 1, 0.36, 1] }}
@@ -215,7 +222,7 @@ function Dashboard() {
           <div className="metric-top"><span>{card.label}</span><div className={`metric-icon ${card.tone}`}><card.icon size={17} /></div></div>
           <div className="metric-value">{card.value?.toLocaleString('en-IN') ?? '—'}</div>
           <div className="metric-bottom"><span>{card.note}</span></div>
-        </motion.article>)}</div>
+        </motion.button>)}</div>
         <section className="panel demo-journey">
           <div className="demo-journey-copy">
             <span className="demo-dataset-badge"><Database size={12} /> DEMO DATASET</span>
@@ -237,30 +244,32 @@ function Dashboard() {
         </section>
         <div className="overview-grid">
           <section className="panel revenue-panel">
-            <div className="panel-heading"><div><div className="eyebrow">COMMERCIAL SIGNAL</div><h2>Customer order value</h2></div><span className="chart-period"><span className="status-live" /> Last 12 months</span></div>
+            <div className="panel-heading"><div><div className="eyebrow">COMMERCIAL SIGNAL</div><h2>Customer order value</h2></div><span className="chart-period"><span className="status-live" /> {revenuePeriod}</span></div>
             <div className="chart-legend"><span><i className="legend-dot blue-dot" /> Synthetic order value</span><span className="chart-annotation">Synthetic order ledger</span></div>
-            <div className="revenue-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data.revenue_trend} margin={{ top: 12, right: 6, left: -15, bottom: 0 }}>
-              <defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6487ff" stopOpacity={0.28} /><stop offset="94%" stopColor="#6487ff" stopOpacity={0} /></linearGradient></defs>
-              <CartesianGrid stroke="#252b38" vertical={false} />
-              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#778199', fontSize: 11 }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#778199', fontSize: 11 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}m`} />
-              <Tooltip contentStyle={{ background: '#171b25', border: '1px solid #2a3040', borderRadius: 9, color: '#edf0f7' }} formatter={(value: number) => [`₹${comma(value)}`, 'Order value']} />
-              <Area type="monotone" dataKey="revenue" stroke="#6989ff" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 4, fill: '#a69bff' }} />
-            </AreaChart></ResponsiveContainer></div>
+            <div className="revenue-chart">{data.revenue_trend.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={data.revenue_trend} margin={{ top: 12, right: 6, left: -15, bottom: 0 }}>
+              <defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f28c45" stopOpacity={0.30} /><stop offset="94%" stopColor="#f28c45" stopOpacity={0} /></linearGradient></defs>
+              <CartesianGrid stroke="#d8cbb2" vertical={false} />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#4f6073', fontSize: 12 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#4f6073', fontSize: 12 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}M`} />
+              <Tooltip contentStyle={{ background: '#fffaf2', border: '1px solid #c9b99f', borderRadius: 8, color: '#142b46' }} labelStyle={{ color: '#142b46', fontWeight: 700 }} formatter={(value: number) => [`₹${comma(value)}`, 'Monthly order value']} />
+              <Area type="monotone" dataKey="revenue" stroke="#d96f32" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 5, fill: '#f28c45', stroke: '#fffaf2', strokeWidth: 2 }} />
+            </AreaChart></ResponsiveContainer> : <div className="chart-empty-state">No order-value records are available for this period.</div>}</div>
           </section>
           <section className="panel segments-panel">
             <div className="panel-heading"><div><div className="eyebrow">CUSTOMER UNIVERSE</div><h2>Industry mix</h2></div><span className="small-tag">{data.segments.length} INDUSTRIES</span></div>
-            <div className="segment-chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data.segments} dataKey="value" nameKey="name" innerRadius={61} outerRadius={83} paddingAngle={3} stroke="none">
-              {data.segments.map((_, index) => <Cell key={index} fill={chartColors[index % chartColors.length]} />)}
-            </Pie><Tooltip contentStyle={{ background: '#171b25', border: '1px solid #2a3040', borderRadius: 9, color: '#edf0f7' }} /></PieChart></ResponsiveContainer>
-              <div className="donut-center"><b>{data.segments.reduce((sum, item) => sum + item.value, 0)}</b><span>ACCOUNTS</span></div>
-            </div>
-            <div className="segment-legend">{data.segments.slice(0, 5).map((segment, index) => <div key={segment.name}><span><i style={{ background: chartColors[index % chartColors.length] }} />{segment.name}</span><b>{segment.value}</b></div>)}</div>
+            {data.segments.length ? <>
+              <div className="segment-chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data.segments} dataKey="value" nameKey="name" innerRadius={61} outerRadius={83} paddingAngle={3} stroke="none">
+                {data.segments.map((_, index) => <Cell key={index} fill={chartColors[index % chartColors.length]} />)}
+              </Pie><Tooltip contentStyle={{ background: '#fffaf2', border: '1px solid #c9b99f', borderRadius: 8, color: '#142b46' }} formatter={(value: number, name: string) => [`${value} accounts`, name]} /></PieChart></ResponsiveContainer>
+                <div className="donut-center"><b>{industryAccountCount}</b><span>ACCOUNTS</span></div>
+              </div>
+              <div className="segment-legend">{data.segments.map((segment, index) => <div key={segment.name}><span><i style={{ background: chartColors[index % chartColors.length] }} />{segment.name}</span><b>{segment.value}</b></div>)}</div>
+            </> : <div className="chart-empty-state">No industry distribution is available.</div>}
           </section>
         </div>
         <section className="panel activity-panel">
           <div className="panel-heading"><div><div className="eyebrow">SIGNALS ACROSS YOUR UNIVERSE</div><h2>Recent activity</h2></div><span className="small-tag">{data.recent_activity.length} LATEST EVENTS</span></div>
-          <div className="activity-list">{data.recent_activity.map((item, index) => {
+          {data.recent_activity.length ? <div className="activity-list">{data.recent_activity.map((item, index) => {
             const ActivityIcon = [Eye, PackageSearch, Sparkles, Activity][index % 4]
             return <div className="activity-row" key={item.id}>
               <div className={`activity-glyph glyph-${index % 4}`}><ActivityIcon size={15} /></div>
@@ -268,7 +277,7 @@ function Dashboard() {
               <div className="activity-type">{item.event}</div><div className="activity-city"><MapPin size={13} />{item.city}</div>
               <div className="activity-time"><Clock3 size={13} />{new Date(item.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</div>
             </div>
-          })}</div>
+          })}</div> : <div className="chart-empty-state">No recent customer activity is available.</div>}
         </section>
       </>}
     </LoadState>
@@ -638,11 +647,12 @@ function KnowledgeGraphWorkspace() {
     selected: selectedEdge?.id === edge.id,
     selectable: true,
     focusable: true,
-    interactionWidth: 24,
+    interactionWidth: 28,
+    zIndex: selectedEdge?.id === edge.id ? 20 : 5,
+    className: selectedEdge?.id === edge.id ? 'graph-edge graph-edge-selected' : 'graph-edge',
     data: { evidence: edge.evidence, confidence: edge.confidence, confidence_type: edge.confidence_type, source_record_id: edge.source_record_id },
     animated: selectedEdge?.id === edge.id,
     style: {
-      pointerEvents: 'stroke',
       stroke: selectedEdge?.id === edge.id
         ? '#f28c45'
         : selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id
@@ -779,6 +789,7 @@ function KnowledgeGraphWorkspace() {
           <div className="inspector-fact"><span>EDGE EVIDENCE</span><b>{selectedEdge.data.evidence}</b></div>
           <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedEdge.data.source_record_id || 'Unknown'}</b></div>
           <div className="inspector-fact"><span>{selectedEdge.data.confidence_type === 'rule_based_heuristic' ? 'MATCH SCORE · NOT PROBABILITY' : 'SOURCE CONFIDENCE'}</span><b>{selectedEdge.data.confidence == null ? 'Unknown' : `${Math.round(selectedEdge.data.confidence * 100)}%`}</b></div>
+          <button type="button" className="button secondary graph-expand-action" onClick={() => setSelectedEdge(null)}>Back to node inspection</button>
         </> : selectedNode ? <>
           <div className="inspector-fact"><span>NODE TYPE</span><b>{selectedNode.data.kind}</b></div>
           <div className="inspector-fact"><span>DESCRIPTION</span><b>{selectedNode.data.description}</b></div>
@@ -894,6 +905,7 @@ function Resolution() {
   const records = useApi<{ items: any[]; count: number; total: number; limit: number; offset: number }>(tab === 'records' ? `/api/records?${params}` : '')
   const audit = useApi<{ items: any[]; count: number; total: number }>(tab === 'audit' ? '/api/review-audit?limit=100' : '')
   const [pendingId, setPendingId] = useState<number | null>(null)
+  const [reviewReasons, setReviewReasons] = useState<Record<number, string>>({})
   const [actionError, setActionError] = useState<string | null>(null)
   const [decisionMessage, setDecisionMessage] = useState<string | null>(null)
   const [scanMessage, setScanMessage] = useState<string | null>(null)
@@ -906,8 +918,12 @@ function Resolution() {
   )) || []
   async function decide(item: any, status: 'approved' | 'rejected') {
     const hasConflicts = item.contradictions.length > 0
+    const reason = reviewReasons[item.id]?.trim() || undefined
     if (status === 'approved' && hasConflicts && !window.confirm(
       `This candidate has contradictory evidence: ${item.contradictions.join(', ')}. Confirm that you reviewed these conflicts and still want to merge the records?`,
+    )) return
+    if (status === 'rejected' && !window.confirm(
+      `Keep ${item.left.name} and ${item.right.name} as separate records?`,
     )) return
     setPendingId(item.id); setActionError(null); setDecisionMessage(null)
     try {
@@ -916,7 +932,7 @@ function Resolution() {
         body: JSON.stringify({
           status,
           acknowledge_conflicts: status === 'approved' && hasConflicts,
-          reason: hasConflicts && status === 'approved' ? 'Contradictory evidence explicitly acknowledged in review' : undefined,
+          reason: reason || (hasConflicts && status === 'approved' ? 'Contradictory evidence explicitly acknowledged in review' : undefined),
         }),
       })
       setDecisionMessage(status === 'approved'
@@ -981,13 +997,23 @@ function Resolution() {
     <LoadState loading={current.loading} error={current.error}>{tab === 'pending' && reviews.data && <section className="resolution-list">
       {!visibleReviews.length && <div className="panel empty-state">{reviews.data.items.length ? 'No pending candidates match this search.' : 'No potential matches are waiting for review. Run a resolution scan to generate candidates from available signals.'}</div>}
       {visibleReviews.map(item => <article className="panel resolution-card" key={item.id}>
-        <div className="resolution-head"><div><span className="eyebrow">MATCH CANDIDATE · #{String(item.id).padStart(4, '0')}</span><h2>Potential duplicate identity</h2></div><span className="review-pill">MANUAL REVIEW</span></div>
+        <div className="resolution-head"><div><span className="eyebrow">MATCH CANDIDATE · #{String(item.id).padStart(4, '0')}</span><h2>Potential duplicate identity</h2><small className="resolution-created">Candidate created {new Date(item.created_at).toLocaleString('en-IN')}</small></div><span className="review-pill">MANUAL REVIEW · PENDING</span></div>
         <div className="match-pair">
-          {[item.left, item.right].map((company: Company, index: number) => <div className="match-company" key={company.id}><span className="match-source">SOURCE RECORD 0{index + 1}</span><h3>{company.name}</h3><span>{company.city} · {company.pincode} · {company.industry}</span><small>{company.gstin || 'GSTIN not provided'} · {company.source}</small></div>)}
+          {[item.left, item.right].map((company: Company & { source_record_id?: string }, index: number) => <div className="match-company" key={company.id}><span className="match-source">SOURCE RECORD 0{index + 1}</span><h3>{company.name}</h3><span>{company.city} · {company.pincode} · {company.industry}</span><small>{company.gstin || 'GSTIN not provided'} · {company.source}</small><small>Source ID: {company.source_record_id || 'Unknown'}</small></div>)}
           <div className="match-confidence"><strong>{Math.round(item.confidence * 100)}%</strong><span>rule-based score · not probability</span><div className="confidence-track"><i style={{ width: `${item.confidence * 100}%` }} /></div></div>
         </div>
         <div className="resolution-evidence"><div><b>MATCHING SIGNALS</b>{item.contradictions.includes('GSTIN values differ') && <span className="muted-copy">Signal contributions are shown before the 30% GSTIN-conflict cap; the final score is not a probability.</span>}{item.signals.length ? item.signals.map((signal: any) => <span className={`signal-chip ${signal.matched ? '' : 'signal-weak'}`} key={`${signal.name}-${signal.detail}`}>{signal.matched ? <Check size={12} /> : <X size={12} />}{signal.name}<small>{signal.detail}{signal.contribution !== undefined ? ` · +${Math.round(signal.contribution * 100)} points` : ''}</small></span>) : <span className="muted-copy">No supporting signals found.</span>}</div>
           <div><b>CONTRADICTIONS</b>{item.contradictions.length ? item.contradictions.map((value: string) => <span className="contradiction" key={value}><X size={13} />{value}</span>) : <span className="no-contradiction">No direct conflicts detected</span>}</div>
+        </div>
+        <div className="resolution-review-reason">
+          <label htmlFor={`resolution-reason-${item.id}`}>Decision reason <span>optional</span></label>
+          <input
+            id={`resolution-reason-${item.id}`}
+            value={reviewReasons[item.id] || ''}
+            maxLength={500}
+            onChange={event => setReviewReasons(current => ({ ...current, [item.id]: event.target.value }))}
+            placeholder="Record why this decision was made…"
+          />
         </div>
         <div className="resolution-footer"><span><Clock3 size={13} />Synthetic source data · original records are preserved</span><div><button className="button reject" disabled={pendingId === item.id} onClick={() => decide(item, 'rejected')}>Keep separate</button><button className="button approve" disabled={pendingId === item.id} onClick={() => decide(item, 'approved')}><Check size={14} />Confirm match</button></div></div>
       </article>)}

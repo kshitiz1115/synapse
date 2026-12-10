@@ -113,6 +113,19 @@ h1, h2, h3, p { margin-top: 0; }
 .blue-dot { background: #6989ff; }
 .chart-annotation { color: #555f73; font-size: 8px; }
 .revenue-chart { height: 210px; margin: 9px -2px 0; }
+.chart-empty-state {
+  min-height: 210px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: #f8f2e7;
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
 .segments-panel { position: relative; }
 .more-button { border: 0; background: none; color: #8992a4; font-size: 20px; cursor: pointer; }
 .segment-chart { height: 157px; position: relative; margin-top: 1px; }
@@ -406,6 +419,51 @@ td:nth-child(2) b { color: #d7dae4; font-size: 9px; font-weight: 600; }
 .resolution-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #252b37; }
 .resolution-footer > span { display: flex; align-items: center; gap: 5px; color: #737e90; font-size: 7px; }
 .resolution-footer > div { display: flex; gap: 7px; }
+
+.resolution-created {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.resolution-review-reason {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e3d8c3;
+}
+
+.resolution-review-reason label {
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.resolution-review-reason label span {
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.resolution-review-reason input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: #fffaf2;
+  font-size: 0.875rem;
+}
+
+.resolution-review-reason input:focus {
+  border-color: var(--tangerine);
+  outline: 3px solid rgba(242, 140, 69, 0.18);
+  outline-offset: 1px;
+}
 .button.reject { height: 29px; color: #d7a29c; border-color: #55383c; background: #271d20; font-size: 8px; }
 .button.reject:hover { background: #352327; }
 .button.approve { height: 29px; color: #90d8b8; border-color: #355444; background: #1d2d25; font-size: 8px; }
@@ -1400,7 +1458,11 @@ select {
 .metric-card {
   min-height: 136px;
   padding: 18px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
   border-radius: var(--radius-md);
+  font-family: var(--font-ui);
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -2070,6 +2132,36 @@ select {
 
 .graph-canvas .react-flow__edge-path {
   transition: stroke 180ms ease, opacity 180ms ease;
+}
+
+.graph-canvas .react-flow__edge {
+  z-index: 5;
+}
+
+.graph-canvas .react-flow__edge.selected {
+  z-index: 20;
+}
+
+.graph-canvas .react-flow__edge-interaction {
+  pointer-events: stroke;
+  stroke-width: 28px;
+  stroke: transparent;
+  cursor: pointer;
+}
+
+.graph-canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--tangerine);
+  stroke-width: 4px;
+  filter: drop-shadow(0 2px 4px rgba(242, 140, 69, 0.28));
+}
+
+.graph-canvas .react-flow__edge-text,
+.graph-canvas .react-flow__edge-textbg {
+  pointer-events: none;
+}
+
+.graph-canvas .react-flow__node {
+  z-index: 100 !important;
 }
 
 .graph-canvas .react-flow__edge-text {

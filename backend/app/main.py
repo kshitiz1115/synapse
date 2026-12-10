@@ -1030,6 +1030,20 @@ def resolutions(
     audits_by_review: dict[int, list[ReviewDecisionAudit]] = {}
     for audit in audit_rows:
         audits_by_review.setdefault(audit.review_id, []).append(audit)
+    company_ids = {
+        company_id
+        for review, left, right in rows
+        for company_id in (left.id, right.id)
+    }
+    source_record_ids: dict[int, str] = {}
+    if company_ids:
+        source_rows = db.execute(
+            select(ImportRecord.company_id, ImportRecord.source_record_id)
+            .where(ImportRecord.company_id.in_(company_ids))
+            .order_by(ImportRecord.imported_at.desc(), ImportRecord.id.desc())
+        ).all()
+        for company_id, source_record_id in source_rows:
+            source_record_ids.setdefault(company_id, source_record_id)
     return {
         "items": [
             {
@@ -1048,8 +1062,8 @@ def resolutions(
                      "created_at": audit.created_at.isoformat()}
                     for audit in audits_by_review.get(review.id, [])
                 ],
-                "left": company_record(left),
-                "right": company_record(right),
+                "left": {**company_record(left), "source_record_id": source_record_ids.get(left.id)},
+                "right": {**company_record(right), "source_record_id": source_record_ids.get(right.id)},
             }
             for review, left, right in rows
         ],
