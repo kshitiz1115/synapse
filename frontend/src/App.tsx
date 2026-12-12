@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   Activity, BadgeIndianRupee, Boxes, Building2,
@@ -11,8 +11,8 @@ import {
   Tooltip, XAxis, YAxis,
 } from 'recharts'
 import {
-  Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider,
-  useReactFlow, type Edge, type Node,
+  Background, BaseEdge, Controls, getBezierPath, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider,
+  useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
@@ -114,7 +114,7 @@ function App() {
   const toggleTheme = () => {
     const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = nextTheme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nextTheme === 'dark' ? '#101b29' : '#f6f1e8')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nextTheme === 'dark' ? '#17191e' : '#f5f6f8')
     setTheme(nextTheme)
     try {
       localStorage.setItem('synapse-theme', nextTheme)
@@ -173,7 +173,7 @@ function App() {
               exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
               transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
-              {active === 'Overview' && <Dashboard theme={theme} />}
+              {active === 'Overview' && <Dashboard />}
               {active === 'Field account brief' && <FieldBrief />}
               {active === 'Customer intelligence' && <Customers />}
               {active === 'Knowledge graph' && <KnowledgeGraph />}
@@ -200,12 +200,20 @@ function LoadState({ loading, error, children }: { loading: boolean; error: stri
   return <>{children}</>
 }
 
-const lightChartColors = ['#243b55', '#f28c45', '#c9b99f', '#d96f32', '#142b46', '#e8dcc5', '#7792a8', '#a87545']
-const darkChartColors = ['#7792a8', '#f28c45', '#c9b99f', '#d96f32', '#91acc4', '#e8dcc5', '#5f829e', '#d69a68']
+const chartColors = [
+  'var(--chart-series-1)',
+  'var(--chart-series-2)',
+  'var(--chart-series-3)',
+  'var(--chart-series-4)',
+  'var(--chart-series-5)',
+  'var(--chart-series-6)',
+  'var(--chart-series-7)',
+  'var(--chart-series-8)',
+]
 const money = (value: number) => `₹${(value / 1_000_000).toFixed(1)}M`
 const comma = (value: number) => new Intl.NumberFormat('en-IN').format(value)
 
-function Dashboard({ theme }: { theme: Theme }) {
+function Dashboard() {
   const { data, loading, error } = useApi<DashboardData>('/api/dashboard')
   const scenario = useApi<any>('/api/demo/scenario')
   const reduceMotion = useReducedMotion()
@@ -214,7 +222,6 @@ function Dashboard({ theme }: { theme: Theme }) {
     ? `${data.revenue_trend[0].month} – ${data.revenue_trend[data.revenue_trend.length - 1].month}`
     : 'No order months'
   const industryAccountCount = data?.segments.reduce((sum, item) => sum + item.value, 0) || 0
-  const chartColors = theme === 'dark' ? darkChartColors : lightChartColors
   const cards = [
     { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'navy', note: 'Synthetic imported records', target: 'Customer intelligence' as Section },
     { label: 'Resolved identities', value: metrics?.resolved_identities, icon: ShieldCheck, tone: 'blue', note: 'Distinct identity groups', target: 'Customer intelligence' as Section },
@@ -265,12 +272,12 @@ function Dashboard({ theme }: { theme: Theme }) {
             <div className="panel-heading"><div><div className="eyebrow">COMMERCIAL SIGNAL</div><h2>Customer order value</h2></div><span className="chart-period"><span className="status-live" /> {revenuePeriod}</span></div>
             <div className="chart-legend"><span><i className="legend-dot blue-dot" /> Synthetic order value</span><span className="chart-annotation">Synthetic order ledger</span></div>
             <div className="revenue-chart">{data.revenue_trend.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={data.revenue_trend} margin={{ top: 12, right: 6, left: -15, bottom: 0 }}>
-              <defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f28c45" stopOpacity={0.30} /><stop offset="94%" stopColor="#f28c45" stopOpacity={0} /></linearGradient></defs>
-              <CartesianGrid stroke={theme === 'dark' ? '#34495e' : '#d8cbb2'} vertical={false} />
-              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: theme === 'dark' ? '#b5c1cf' : '#4f6073', fontSize: 12 }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: theme === 'dark' ? '#b5c1cf' : '#4f6073', fontSize: 12 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}M`} />
+              <defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--tangerine)" stopOpacity={0.30} /><stop offset="94%" stopColor="var(--tangerine)" stopOpacity={0} /></linearGradient></defs>
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}M`} />
               <Tooltip contentStyle={{ background: 'var(--chart-tooltip-bg)', border: '1px solid var(--chart-tooltip-border)', borderRadius: 8, color: 'var(--chart-tooltip-text)' }} labelStyle={{ color: 'var(--chart-tooltip-text)', fontWeight: 700 }} formatter={(value: number) => [`₹${comma(value)}`, 'Monthly order value']} />
-              <Area type="monotone" dataKey="revenue" stroke="#d96f32" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 5, fill: '#f28c45', stroke: theme === 'dark' ? '#1c3047' : '#fffaf2', strokeWidth: 2 }} />
+              <Area type="monotone" dataKey="revenue" stroke="var(--tangerine)" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 5, fill: 'var(--tangerine)', stroke: 'var(--surface-card)', strokeWidth: 2 }} />
             </AreaChart></ResponsiveContainer> : <div className="chart-empty-state">No order-value records are available for this period.</div>}</div>
           </section>
           <section className="panel segments-panel">
@@ -545,10 +552,36 @@ type GraphNodeData = {
   kind: string
   details: Record<string, unknown>
 }
+type GraphEdgeData = {
+  evidence: string
+  confidence: number | null
+  confidence_type?: string | null
+  source_record_id: string | null
+  labelOffsetX?: number
+}
 function IntelligenceNode({ data }: { data: GraphNodeData }) {
   return <div className={`graph-node node-${data.kind}`}><Handle type="target" position={Position.Left} /><div className="node-kind">{data.kind}</div><b>{data.label}</b><span>{data.description}</span><Handle type="source" position={Position.Right} /></div>
 }
+function IntelligenceEdge(props: EdgeProps<Edge<GraphEdgeData>>) {
+  const [path, labelX, labelY] = getBezierPath(props)
+  return <BaseEdge
+    id={props.id}
+    path={path}
+    label={props.label}
+    labelX={labelX + (props.data?.labelOffsetX || 0)}
+    labelY={labelY}
+    labelStyle={props.labelStyle}
+    labelBgStyle={props.labelBgStyle}
+    labelBgPadding={props.labelBgPadding}
+    labelBgBorderRadius={props.labelBgBorderRadius}
+    interactionWidth={props.interactionWidth}
+    markerStart={props.markerStart}
+    markerEnd={props.markerEnd}
+    style={props.style}
+  />
+}
 const nodeTypes = { intel: IntelligenceNode }
+const edgeTypes = { intelligence: IntelligenceEdge }
 const graphTypes = ['company', 'person', 'location', 'order', 'product'] as const
 function KnowledgeGraph() {
   return <ReactFlowProvider><KnowledgeGraphWorkspace /></ReactFlowProvider>
@@ -562,8 +595,12 @@ function KnowledgeGraphWorkspace() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<'default' | 'radial'>('default')
   const [expandedNodeId, setExpandedNodeId] = useState<string | null>(null)
+  const [nodeMeasurements, setNodeMeasurements] = useState<Record<string, { width: number; height: number }>>({})
+  const [graphCanvasWidth, setGraphCanvasWidth] = useState(0)
   const reduceMotion = useReducedMotion()
   const { fitView, setCenter } = useReactFlow()
+  const { zoom } = useViewport()
+  const graphCanvasRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!companyId && scenario.data?.customer?.id) setCompanyId(scenario.data.customer.id)
   }, [companyId, scenario.data])
@@ -571,10 +608,25 @@ function KnowledgeGraphWorkspace() {
   const [selectedNode, setSelectedNode] = useState<any>(null)
   const [selectedEdge, setSelectedEdge] = useState<any>(null)
   const [visibleTypes, setVisibleTypes] = useState<string[]>([...graphTypes])
+  const handleNodesChange = useCallback((changes: NodeChange[]) => {
+    setNodeMeasurements(current => {
+      let next = current
+      for (const change of changes) {
+        if (change.type !== 'dimensions' || !change.dimensions) continue
+        const { width, height } = change.dimensions
+        const previous = next[change.id]
+        if (previous?.width === width && previous.height === height) continue
+        if (next === current) next = { ...current }
+        next[change.id] = { width, height }
+      }
+      return next
+    })
+  }, [])
   useEffect(() => {
     setSelectedNode(null)
     setSelectedEdge(null)
     setExpandedNodeId(null)
+    setNodeMeasurements({})
   }, [companyId])
 
   const searchMatches = useMemo(() => {
@@ -592,40 +644,70 @@ function KnowledgeGraphWorkspace() {
     }).slice(0, 8)
   }, [graph.data, search])
 
-  const baseNodes: Node<GraphNodeData>[] = useMemo(() => (graph.data?.nodes || []).map((node: any, index: number) => {
-    let position: { x: number; y: number }
+  const baseNodes: Node<GraphNodeData>[] = useMemo(() => {
+    const graphNodes = graph.data?.nodes || []
+    const nodeSize = (node: any) => nodeMeasurements[node.id] || { width: 220, height: 148 }
+    const positions = new Map<string, { x: number; y: number }>()
+
     if (layoutMode === 'radial') {
-      const companyNodes = (graph.data.nodes as any[]).filter((item: any) => item.type === 'company')
-      const selectedIndex = companyNodes.findIndex((item: any) => item.id === (selectedNode?.id || companyNodes[0]?.id))
-      const centerId = selectedNode?.id || companyNodes[Math.max(0, selectedIndex)]?.id
-      if (node.id === centerId) {
-        position = { x: 420, y: 260 }
-      } else {
-        const radialNodes = (graph.data.nodes as any[]).filter((item: any) => item.id !== centerId)
+      const companyNodes = graphNodes.filter((item: any) => item.type === 'company')
+      const centerId = selectedNode?.id || companyNodes[0]?.id || graphNodes[0]?.id
+      const radialNodes = graphNodes.filter((item: any) => item.id !== centerId)
+      const maxWidth = Math.max(220, ...radialNodes.map((node: any) => nodeSize(node).width))
+      const maxHeight = Math.max(148, ...radialNodes.map((node: any) => nodeSize(node).height))
+      const radiusX = Math.max(360, ((maxWidth + 48) * radialNodes.length) / (2 * Math.PI))
+      const radiusY = Math.max(300, ((maxHeight + 40) * radialNodes.length) / (2 * Math.PI))
+      const centerSize = nodeSize(graphNodes.find((node: any) => node.id === centerId) || {})
+
+      for (const node of graphNodes) {
+        const size = nodeSize(node)
+        if (node.id === centerId) {
+          positions.set(node.id, { x: 520 - centerSize.width / 2, y: 390 - centerSize.height / 2 })
+          continue
+        }
         const radialIndex = radialNodes.findIndex((item: any) => item.id === node.id)
         const angle = (2 * Math.PI * radialIndex) / Math.max(radialNodes.length, 1) - Math.PI / 2
-        position = { x: 420 + Math.cos(angle) * 300, y: 260 + Math.sin(angle) * 210 }
+        positions.set(node.id, {
+          x: 520 + Math.cos(angle) * radiusX - size.width / 2,
+          y: 390 + Math.sin(angle) * radiusY - size.height / 2,
+        })
+      }
+    } else if (graphCanvasWidth > 0 && graphCanvasWidth < 520) {
+      let rowY = 35
+      for (let index = 0; index < graphNodes.length; index += 2) {
+        const row = graphNodes.slice(index, index + 2)
+        const rowHeight = Math.max(...row.map((node: any) => nodeSize(node).height))
+        row.forEach((node: any, columnIndex: number) => {
+          positions.set(node.id, { x: 15 + columnIndex * 380, y: rowY })
+        })
+        rowY += rowHeight + 36
       }
     } else {
-      const priorNodes = graph.data.nodes.slice(0, index)
-      const companyIndex = priorNodes.filter((item: any) => item.type === 'company').length
-      const personIndex = priorNodes.filter((item: any) => item.type === 'person').length
-      const orderIndex = priorNodes.filter((item: any) => item.type === 'order').length
-      const productIndex = priorNodes.filter((item: any) => item.type === 'product').length
-      position = node.type === 'company'
-        ? { x: 310, y: 180 + companyIndex * 170 }
-        : node.type === 'location'
-          ? { x: 640, y: 160 + companyIndex * 170 }
-          : node.type === 'person'
-            ? { x: 15, y: 35 + personIndex * 120 }
-            : node.type === 'order'
-              ? { x: 310, y: 30 + orderIndex * 105 }
-              : { x: 650, y: 30 + productIndex * 125 }
+      const columns = {
+        person: { x: 15, y: 35 },
+        company: { x: 360, y: 180 },
+        related: { x: 705, y: 180 },
+        product: { x: 1050, y: 35 },
+      }
+      for (const node of graphNodes) {
+        const column = node.type === 'person'
+          ? columns.person
+          : node.type === 'company'
+            ? columns.company
+            : node.type === 'product'
+              ? columns.product
+              : columns.related
+        const size = nodeSize(node)
+        positions.set(node.id, { x: column.x, y: column.y })
+        column.y += size.height + 32
+      }
     }
-    return {
+
+    return graphNodes.map((node: any) => ({
       id: node.id,
       type: 'intel',
-      position,
+      position: positions.get(node.id) || { x: 15, y: 35 },
+      measured: nodeMeasurements[node.id],
       className: selectedNode?.id === node.id ? 'graph-node-selected' : '',
       data: {
         label: node.label,
@@ -636,8 +718,8 @@ function KnowledgeGraphWorkspace() {
         kind: node.type,
         details: node.details || {},
       },
-    }
-  }), [graph.data, layoutMode, selectedNode])
+    }))
+  }, [graph.data, graphCanvasWidth, layoutMode, selectedNode, nodeMeasurements])
 
   const expandedNodeIds = useMemo(() => {
     if (!expandedNodeId) return null
@@ -654,40 +736,84 @@ function KnowledgeGraphWorkspace() {
     if (expandedNodeIds) return expandedNodeIds.has(node.id)
     return true
   }), [baseNodes, visibleTypes, expandedNodeIds])
+  const nodesMeasured = nodes.length > 0 && nodes.every(node => nodeMeasurements[node.id]?.width && nodeMeasurements[node.id]?.height)
+  const measurementKey = nodes.map(node => {
+    const dimensions = nodeMeasurements[node.id]
+    return `${node.id}:${dimensions?.width || 0}x${dimensions?.height || 0}`
+  }).join('|')
+  useEffect(() => {
+    const canvas = graphCanvasRef.current
+    if (!canvas || !nodesMeasured) return
+    let frame = 0
+    const refit = () => {
+      setGraphCanvasWidth(current => current === canvas.clientWidth ? current : canvas.clientWidth)
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => fitView({ padding: 0.18, minZoom: 0.15, duration: reduceMotion ? 0 : 280 }))
+    }
+    const observer = new ResizeObserver(refit)
+    observer.observe(canvas)
+    refit()
+    return () => {
+      observer.disconnect()
+      window.cancelAnimationFrame(frame)
+    }
+  }, [companyId, fitView, graphCanvasWidth, layoutMode, measurementKey, nodesMeasured, reduceMotion])
   const visibleNodeIds = useMemo(() => new Set(nodes.map(node => node.id)), [nodes])
-  const edges: Edge<{ evidence: string; confidence: number | null; confidence_type?: string | null; source_record_id: string | null }>[] = useMemo(() => (graph.data?.edges || []).filter(
-    (edge: any) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target),
-  ).map((edge: any) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    label: edge.label,
-    selected: selectedEdge?.id === edge.id,
-    selectable: true,
-    focusable: true,
-    interactionWidth: 28,
-    zIndex: selectedEdge?.id === edge.id ? 20 : 5,
-    className: selectedEdge?.id === edge.id ? 'graph-edge graph-edge-selected' : 'graph-edge',
-    data: { evidence: edge.evidence, confidence: edge.confidence, confidence_type: edge.confidence_type, source_record_id: edge.source_record_id },
-    animated: selectedEdge?.id === edge.id,
-    style: {
-      stroke: selectedEdge?.id === edge.id
-        ? '#f28c45'
-        : selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id
-          ? 'var(--graph-muted-edge)'
-          : 'var(--graph-edge)',
-      strokeWidth: selectedEdge?.id === edge.id || (selectedNode && (edge.source === selectedNode.id || edge.target === selectedNode.id)) ? 2.4 : 1.2,
-      opacity: selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id ? 0.28 : 0.82,
-    },
-    labelStyle: { fill: 'var(--graph-label)', fontSize: 11, fontWeight: 700 }, labelBgStyle: { fill: 'var(--graph-label-bg)', fillOpacity: 0.96 },
-  })), [graph.data, visibleNodeIds, selectedNode, selectedEdge])
+  const edges: Edge<GraphEdgeData>[] = useMemo(() => {
+    const nodeKinds = new Map<string, string>((graph.data?.nodes || []).map((node: any) => [node.id, node.type]))
+    const compactLayout = layoutMode === 'default' && graphCanvasWidth > 0 && graphCanvasWidth < 520
+    return (graph.data?.edges || []).filter(
+      (edge: any) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target),
+    ).map((edge: any) => {
+      const sourceKind = nodeKinds.get(edge.source)
+      const targetKind = nodeKinds.get(edge.target)
+      const labelOffsetX = compactLayout && sourceKind === 'company' && targetKind === 'order'
+        ? 41
+        : compactLayout && sourceKind === 'order' && targetKind === 'product'
+          ? -41
+          : 0
+      return {
+        id: edge.id,
+        type: 'intelligence',
+        source: edge.source,
+        target: edge.target,
+        label: edge.label,
+        selected: selectedEdge?.id === edge.id,
+        selectable: true,
+        focusable: true,
+        interactionWidth: 28,
+        zIndex: selectedEdge?.id === edge.id ? 20 : 5,
+        className: selectedEdge?.id === edge.id ? 'graph-edge graph-edge-selected' : 'graph-edge',
+        data: { evidence: edge.evidence, confidence: edge.confidence, confidence_type: edge.confidence_type, source_record_id: edge.source_record_id, labelOffsetX },
+        animated: selectedEdge?.id === edge.id,
+        style: {
+          stroke: selectedEdge?.id === edge.id
+            ? 'var(--tangerine)'
+            : selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id
+              ? 'var(--graph-muted-edge)'
+              : 'var(--graph-edge)',
+          strokeWidth: selectedEdge?.id === edge.id || (selectedNode && (edge.source === selectedNode.id || edge.target === selectedNode.id)) ? 2.4 : 1.2,
+          opacity: selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id ? 0.28 : 0.82,
+        },
+        labelStyle: {
+          fill: selectedEdge?.id === edge.id ? 'var(--tangerine)' : 'var(--graph-label)',
+          fontSize: Math.min(graphCanvasWidth > 0 && graphCanvasWidth < 520 ? 18 : 15, 11 / Math.max(zoom, 0.45)),
+          fontWeight: 700,
+        },
+        labelBgStyle: { fill: 'var(--graph-label-bg)', fillOpacity: 0.98 },
+        labelBgPadding: [3, 6],
+        labelBgBorderRadius: 4,
+      }
+    })
+  }, [graph.data, visibleNodeIds, selectedNode, selectedEdge, graphCanvasWidth, layoutMode, zoom])
 
   useEffect(() => {
     if (selectedNode) {
       const nodePosition = baseNodes.find(node => node.id === selectedNode.id)?.position
-      if (nodePosition) setCenter(nodePosition.x + 87, nodePosition.y + 34, { zoom: 1.08, duration: reduceMotion ? 0 : 280 })
+      const size = nodeMeasurements[selectedNode.id] || { width: 220, height: 148 }
+      if (nodePosition) setCenter(nodePosition.x + size.width / 2, nodePosition.y + size.height / 2, { zoom: 1.08, duration: reduceMotion ? 0 : 280 })
     }
-  }, [selectedNode, baseNodes, setCenter, reduceMotion])
+  }, [selectedNode, baseNodes, nodeMeasurements, setCenter, reduceMotion])
 
   const toggleType = (type: string) => setVisibleTypes(current => current.includes(type)
     ? current.filter(item => item !== type)
@@ -700,7 +826,7 @@ function KnowledgeGraphWorkspace() {
     setVisibleTypes([...graphTypes])
     setSearch('')
     setSearchOpen(false)
-    fitView({ padding: 0.18, duration: reduceMotion ? 0 : 280 })
+    fitView({ padding: 0.18, minZoom: 0.15, duration: reduceMotion ? 0 : 280 })
   }
 
   const selectSearchNode = (node: any) => {
@@ -725,7 +851,7 @@ function KnowledgeGraphWorkspace() {
     if (!selectedNode) return
     setExpandedNodeId(selectedNode.id)
     setVisibleTypes([...graphTypes])
-    setTimeout(() => fitView({ padding: 0.18, duration: reduceMotion ? 0 : 280 }), 80)
+    setTimeout(() => fitView({ padding: 0.18, minZoom: 0.15, duration: reduceMotion ? 0 : 280 }), 80)
   }
 
   const sourceTargetForEdge = (edge: Edge<any>) => {
@@ -787,8 +913,18 @@ function KnowledgeGraphWorkspace() {
       </div>
     </div>
     <LoadState loading={companies.loading || scenario.loading || graph.loading} error={companies.error || scenario.error || graph.error}>{graph.data && <div className="graph-workspace">
-      <div className="graph-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18 }} onNodeClick={(_, node) => { setSelectedEdge(null); setSelectedNode(node) }} onEdgeClick={(_, edge) => { setSelectedNode(null); setSelectedEdge(edge) }} onPaneClick={() => { setSelectedNode(null); setSelectedEdge(null) }}>
-        <Background color="#c9b99f" gap={24} size={1} /><Controls showInteractive={false} /><MiniMap pannable zoomable nodeColor={node => node.type === 'intel' ? '#243b55' : '#243b55'} maskColor="rgba(232,220,197,0.74)" />
+      <div className="graph-canvas" ref={graphCanvasRef}><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} minZoom={0.15} fitView fitViewOptions={{ padding: 0.18, minZoom: 0.15 }} onNodesChange={handleNodesChange} onNodeClick={(_, node) => { setSelectedEdge(null); setSelectedNode(node) }} onEdgeClick={(_, edge) => { setSelectedNode(null); setSelectedEdge(edge) }} onPaneClick={() => { setSelectedNode(null); setSelectedEdge(null) }}>
+        <Background color="var(--graph-grid)" gap={24} size={1} /><Controls showInteractive={false} /><MiniMap style={{ width: 176, height: 132 }} pannable zoomable nodeStrokeColor="var(--graph-minimap-node-stroke)" nodeStrokeWidth={2} nodeColor={node => {
+          const kind = (node.data as GraphNodeData).kind
+          const colors: Record<string, string> = {
+            company: 'var(--graph-node-company)',
+            person: 'var(--graph-node-person)',
+            location: 'var(--graph-node-location)',
+            order: 'var(--graph-node-order)',
+            product: 'var(--graph-node-product)',
+          }
+          return colors[kind] || 'var(--graph-node-default)'
+        }} maskColor="var(--graph-minimap-mask)" />
       </ReactFlow></div>
       <motion.aside
         className="graph-inspector"
@@ -800,25 +936,37 @@ function KnowledgeGraphWorkspace() {
         <div className="eyebrow">GRAPH INSPECTOR</div>
         <h2>{selectedEdge?.label || selectedNode?.data.label || 'Select a node or link'}</h2>
         {selectedEdge ? <>
-          {(() => { const endpoints = sourceTargetForEdge(selectedEdge); return <>
-            <div className="inspector-fact"><span>DIRECTION</span><b>{endpoints.source} → {endpoints.target}</b></div>
-          </> })()}
-          <div className="inspector-fact"><span>RELATIONSHIP</span><b>{selectedEdge.label}</b></div>
-          <div className="inspector-fact"><span>EDGE EVIDENCE</span><b>{selectedEdge.data.evidence}</b></div>
-          <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedEdge.data.source_record_id || 'Unknown'}</b></div>
-          <div className="inspector-fact"><span>{selectedEdge.data.confidence_type === 'rule_based_heuristic' ? 'MATCH SCORE · NOT PROBABILITY' : 'SOURCE CONFIDENCE'}</span><b>{selectedEdge.data.confidence == null ? 'Unknown' : `${Math.round(selectedEdge.data.confidence * 100)}%`}</b></div>
+          <section className="graph-inspector-section">
+            <h3 className="graph-inspector-section-title">Relationship evidence</h3>
+            {(() => { const endpoints = sourceTargetForEdge(selectedEdge); return <div className="inspector-fact"><span>DIRECTION</span><b>{endpoints.source} → {endpoints.target}</b></div> })()}
+            <div className="inspector-fact"><span>EDGE EVIDENCE</span><b>{selectedEdge.data.evidence}</b></div>
+          </section>
+          <section className="graph-inspector-section">
+            <h3 className="graph-inspector-section-title">Source & confidence</h3>
+            <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedEdge.data.source_record_id || 'Unknown'}</b></div>
+            <div className="inspector-fact"><span>{selectedEdge.data.confidence_type === 'rule_based_heuristic' ? 'MATCH SCORE · NOT PROBABILITY' : 'SOURCE CONFIDENCE'}</span><b>{selectedEdge.data.confidence == null ? 'Unknown' : `${Math.round(selectedEdge.data.confidence * 100)}%`}</b></div>
+          </section>
           <button type="button" className="button secondary graph-expand-action" onClick={() => setSelectedEdge(null)}>Back to node inspection</button>
         </> : selectedNode ? <>
-          <div className="inspector-fact"><span>NODE TYPE</span><b>{selectedNode.data.kind}</b></div>
-          <div className="inspector-fact"><span>DESCRIPTION</span><b>{selectedNode.data.description}</b></div>
-          <div className="inspector-fact"><span>DATA SOURCE</span><b>{selectedNode.data.source}</b></div>
-          <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedNode.data.source_record_id || 'Unknown'}</b></div>
-          <div className="inspector-fact"><span>SOURCE CONFIDENCE</span><b>{selectedNode.data.confidence == null ? 'Unknown' : `${Math.round(selectedNode.data.confidence * 100)}%`}</b></div>
+          <section className="graph-inspector-section">
+            <h3 className="graph-inspector-section-title">Entity record</h3>
+            <div className="inspector-fact"><span>NODE TYPE</span><b>{selectedNode.data.kind}</b></div>
+            <div className="inspector-fact"><span>DESCRIPTION</span><b>{selectedNode.data.description}</b></div>
+          </section>
           {selectedNode.data.kind === 'company' && <button type="button" className="button primary graph-expand-action" onClick={expandSelected}>Explore connected records</button>}
           {selectedNode.data.kind === 'person' && <button type="button" className="button secondary graph-expand-action" onClick={expandSelected}>Explore person connections</button>}
           {selectedNode.data.kind === 'order' && <button type="button" className="button secondary graph-expand-action" onClick={expandSelected}>Show company and product</button>}
           {selectedNode.data.kind === 'product' && <button type="button" className="button secondary graph-expand-action" onClick={expandSelected}>Show related orders</button>}
-          {Object.entries(selectedNode.data.details).map(([key, value]) => <div className="inspector-fact" key={key}><span>{key.replace(/_/g, ' ').toUpperCase()}</span><b>{String(value)}</b></div>)}
+          <section className="graph-inspector-section">
+            <h3 className="graph-inspector-section-title">Source & confidence</h3>
+            <div className="inspector-fact"><span>DATA SOURCE</span><b>{selectedNode.data.source}</b></div>
+            <div className="inspector-fact"><span>SOURCE RECORD</span><b>{selectedNode.data.source_record_id || 'Unknown'}</b></div>
+            <div className="inspector-fact"><span>SOURCE CONFIDENCE</span><b>{selectedNode.data.confidence == null ? 'Unknown' : `${Math.round(selectedNode.data.confidence * 100)}%`}</b></div>
+          </section>
+          {Object.entries(selectedNode.data.details).length > 0 && <section className="graph-inspector-section">
+            <h3 className="graph-inspector-section-title">Entity attributes</h3>
+            {Object.entries(selectedNode.data.details).map(([key, value]) => <div className="inspector-fact" key={key}><span>{key.replace(/_/g, ' ').toUpperCase()}</span><b>{String(value)}</b></div>)}
+          </section>}
         </> : <p className="muted-copy">Select a node for record details, or a link for its evidence and source confidence.</p>}
         {expandedNodeId && <div className="graph-expanded-note">Expanded to directly connected entities only.</div>}
         <div className="synthetic-note"><i /> Graph is generated from synthetic backend records; confidence is source metadata, not a calibrated probability.</div>
