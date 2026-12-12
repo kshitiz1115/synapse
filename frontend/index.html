@@ -3,9 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0d13" />
+    <meta name="theme-color" content="#f6f1e8" />
     <meta name="description" content="SYNAPSE business identity and customer intelligence." />
     <title>SYNAPSE — Business Intelligence</title>
+    <script>
+      try {
+        const theme = localStorage.getItem('synapse-theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#101b29' : '#f6f1e8';
+      } catch {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

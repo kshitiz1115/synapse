@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   Activity, BadgeIndianRupee, Boxes, Building2,
   Check, CircleDot, Clock3, Database, Download,
-  Eye, GitBranch, Layers3, MapPin, Menu, Network, PackageSearch, Search, ShieldCheck,
+  Eye, GitBranch, Layers3, MapPin, Menu, Moon, Network, PackageSearch, Search, ShieldCheck, Sun,
   Sparkles, Target, Users, X, Zap,
 } from 'lucide-react'
 import {
@@ -18,6 +18,7 @@ import '@xyflow/react/dist/style.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 type Section = 'Overview' | 'Field account brief' | 'Customer intelligence' | 'Knowledge graph' | 'Territory intelligence' | 'Lead discovery' | 'Next-need prediction' | 'Data & resolution'
+type Theme = 'light' | 'dark'
 type Company = {
   id: number; name: string; industry: string; city: string; district: string; pincode: string
   annual_revenue: number; is_prospect: boolean; gstin: string | null; email: string | null
@@ -108,7 +109,19 @@ function navigateTo(section: Section) {
 function App() {
   const [active, setActive] = useState<Section>('Overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [theme, setTheme] = useState<Theme>(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
   const reduceMotion = useReducedMotion()
+  const toggleTheme = () => {
+    const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
+    document.documentElement.dataset.theme = nextTheme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nextTheme === 'dark' ? '#101b29' : '#f6f1e8')
+    setTheme(nextTheme)
+    try {
+      localStorage.setItem('synapse-theme', nextTheme)
+    } catch (error) {
+      console.error('Unable to save the SYNAPSE theme preference.', error)
+    }
+  }
   useEffect(() => {
     const handleNavigation = (event: Event) => setActive((event as CustomEvent<Section>).detail)
     window.addEventListener('synapse-nav', handleNavigation)
@@ -143,6 +156,9 @@ function App() {
           <button type="button" className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><b>{active}</b></div>
           <div className="topbar-right">
+            <button type="button" className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
             <span className="topbar-date">{currentDate()}</span>
             <span className="synthetic-topbar-label">DEMO DATASET · SYNTHETIC</span>
           </div>
@@ -157,7 +173,7 @@ function App() {
               exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
               transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
-              {active === 'Overview' && <Dashboard />}
+              {active === 'Overview' && <Dashboard theme={theme} />}
               {active === 'Field account brief' && <FieldBrief />}
               {active === 'Customer intelligence' && <Customers />}
               {active === 'Knowledge graph' && <KnowledgeGraph />}
@@ -184,11 +200,12 @@ function LoadState({ loading, error, children }: { loading: boolean; error: stri
   return <>{children}</>
 }
 
-const chartColors = ['#243b55', '#f28c45', '#c9b99f', '#d96f32', '#142b46', '#e8dcc5', '#7792a8', '#a87545']
+const lightChartColors = ['#243b55', '#f28c45', '#c9b99f', '#d96f32', '#142b46', '#e8dcc5', '#7792a8', '#a87545']
+const darkChartColors = ['#7792a8', '#f28c45', '#c9b99f', '#d96f32', '#91acc4', '#e8dcc5', '#5f829e', '#d69a68']
 const money = (value: number) => `₹${(value / 1_000_000).toFixed(1)}M`
 const comma = (value: number) => new Intl.NumberFormat('en-IN').format(value)
 
-function Dashboard() {
+function Dashboard({ theme }: { theme: Theme }) {
   const { data, loading, error } = useApi<DashboardData>('/api/dashboard')
   const scenario = useApi<any>('/api/demo/scenario')
   const reduceMotion = useReducedMotion()
@@ -197,6 +214,7 @@ function Dashboard() {
     ? `${data.revenue_trend[0].month} – ${data.revenue_trend[data.revenue_trend.length - 1].month}`
     : 'No order months'
   const industryAccountCount = data?.segments.reduce((sum, item) => sum + item.value, 0) || 0
+  const chartColors = theme === 'dark' ? darkChartColors : lightChartColors
   const cards = [
     { label: 'Company records', value: metrics?.companies, icon: Building2, tone: 'navy', note: 'Synthetic imported records', target: 'Customer intelligence' as Section },
     { label: 'Resolved identities', value: metrics?.resolved_identities, icon: ShieldCheck, tone: 'blue', note: 'Distinct identity groups', target: 'Customer intelligence' as Section },
@@ -248,11 +266,11 @@ function Dashboard() {
             <div className="chart-legend"><span><i className="legend-dot blue-dot" /> Synthetic order value</span><span className="chart-annotation">Synthetic order ledger</span></div>
             <div className="revenue-chart">{data.revenue_trend.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={data.revenue_trend} margin={{ top: 12, right: 6, left: -15, bottom: 0 }}>
               <defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f28c45" stopOpacity={0.30} /><stop offset="94%" stopColor="#f28c45" stopOpacity={0} /></linearGradient></defs>
-              <CartesianGrid stroke="#d8cbb2" vertical={false} />
-              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#4f6073', fontSize: 12 }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#4f6073', fontSize: 12 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}M`} />
-              <Tooltip contentStyle={{ background: '#fffaf2', border: '1px solid #c9b99f', borderRadius: 8, color: '#142b46' }} labelStyle={{ color: '#142b46', fontWeight: 700 }} formatter={(value: number) => [`₹${comma(value)}`, 'Monthly order value']} />
-              <Area type="monotone" dataKey="revenue" stroke="#d96f32" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 5, fill: '#f28c45', stroke: '#fffaf2', strokeWidth: 2 }} />
+              <CartesianGrid stroke={theme === 'dark' ? '#34495e' : '#d8cbb2'} vertical={false} />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: theme === 'dark' ? '#b5c1cf' : '#4f6073', fontSize: 12 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: theme === 'dark' ? '#b5c1cf' : '#4f6073', fontSize: 12 }} tickFormatter={value => `₹${(value / 1_000_000).toFixed(0)}M`} />
+              <Tooltip contentStyle={{ background: 'var(--chart-tooltip-bg)', border: '1px solid var(--chart-tooltip-border)', borderRadius: 8, color: 'var(--chart-tooltip-text)' }} labelStyle={{ color: 'var(--chart-tooltip-text)', fontWeight: 700 }} formatter={(value: number) => [`₹${comma(value)}`, 'Monthly order value']} />
+              <Area type="monotone" dataKey="revenue" stroke="#d96f32" strokeWidth={2.5} fill="url(#revenueFill)" activeDot={{ r: 5, fill: '#f28c45', stroke: theme === 'dark' ? '#1c3047' : '#fffaf2', strokeWidth: 2 }} />
             </AreaChart></ResponsiveContainer> : <div className="chart-empty-state">No order-value records are available for this period.</div>}</div>
           </section>
           <section className="panel segments-panel">
@@ -260,7 +278,7 @@ function Dashboard() {
             {data.segments.length ? <>
               <div className="segment-chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data.segments} dataKey="value" nameKey="name" innerRadius={61} outerRadius={83} paddingAngle={3} stroke="none">
                 {data.segments.map((_, index) => <Cell key={index} fill={chartColors[index % chartColors.length]} />)}
-              </Pie><Tooltip contentStyle={{ background: '#fffaf2', border: '1px solid #c9b99f', borderRadius: 8, color: '#142b46' }} formatter={(value: number, name: string) => [`${value} accounts`, name]} /></PieChart></ResponsiveContainer>
+              </Pie><Tooltip contentStyle={{ background: 'var(--chart-tooltip-bg)', border: '1px solid var(--chart-tooltip-border)', borderRadius: 8, color: 'var(--chart-tooltip-text)' }} formatter={(value: number, name: string) => [`${value} accounts`, name]} /></PieChart></ResponsiveContainer>
                 <div className="donut-center"><b>{industryAccountCount}</b><span>ACCOUNTS</span></div>
               </div>
               <div className="segment-legend">{data.segments.map((segment, index) => <div key={segment.name}><span><i style={{ background: chartColors[index % chartColors.length] }} />{segment.name}</span><b>{segment.value}</b></div>)}</div>
@@ -656,12 +674,12 @@ function KnowledgeGraphWorkspace() {
       stroke: selectedEdge?.id === edge.id
         ? '#f28c45'
         : selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id
-          ? '#c9b99f'
-          : '#243b55',
+          ? 'var(--graph-muted-edge)'
+          : 'var(--graph-edge)',
       strokeWidth: selectedEdge?.id === edge.id || (selectedNode && (edge.source === selectedNode.id || edge.target === selectedNode.id)) ? 2.4 : 1.2,
       opacity: selectedNode && edge.source !== selectedNode.id && edge.target !== selectedNode.id ? 0.28 : 0.82,
     },
-    labelStyle: { fill: '#243b55', fontSize: 11, fontWeight: 700 }, labelBgStyle: { fill: '#fffaf2', fillOpacity: 0.96 },
+    labelStyle: { fill: 'var(--graph-label)', fontSize: 11, fontWeight: 700 }, labelBgStyle: { fill: 'var(--graph-label-bg)', fillOpacity: 0.96 },
   })), [graph.data, visibleNodeIds, selectedNode, selectedEdge])
 
   useEffect(() => {

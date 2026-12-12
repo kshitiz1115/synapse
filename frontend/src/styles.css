@@ -26,6 +26,13 @@
   --green: #68d8ae;
   --amber: #f0bf74;
   --red: #fb8790;
+  --chart-tooltip-bg: #fffaf2;
+  --chart-tooltip-border: #c9b99f;
+  --chart-tooltip-text: #142b46;
+  --graph-edge: #243b55;
+  --graph-muted-edge: #c9b99f;
+  --graph-label: #243b55;
+  --graph-label-bg: #fffaf2;
 }
 
 * { box-sizing: border-box; }
@@ -75,6 +82,20 @@ button { color: inherit; }
 .icon-button { position: relative; width: 30px; height: 30px; display: grid; place-items: center; color: #939bac; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
 .icon-button:hover { background: #1a1e28; color: #d7d9e3; }
 .icon-button i { position: absolute; width: 5px; height: 5px; top: 5px; right: 6px; border: 1px solid #0b0d13; border-radius: 50%; background: #a394ff; }
+.theme-toggle {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--tangerine); border-color: var(--tangerine); background: var(--surface-hover); }
+.theme-toggle:focus-visible { outline: 3px solid rgba(242, 140, 69, 0.42); outline-offset: 2px; }
 .topbar-avatar { width: 26px; height: 26px; font-size: 8px; }
 .page-content { max-width: 1500px; margin: 0 auto; padding: 31px 37px 20px; }
 .page-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
@@ -438,6 +459,10 @@ td:nth-child(2) b { color: #d7dae4; font-size: 9px; font-weight: 600; }
   margin-top: 5px;
   color: var(--text-secondary);
   font-size: 0.75rem;
+}
+
+html[data-theme="dark"] .graph-canvas .react-flow__edge-text {
+  fill: #f6f1e8;
 }
 
 .resolution-review-reason {
@@ -900,6 +925,10 @@ summary:focus-visible {
 .disclaimer,
 .muted-copy {
   color: var(--text-secondary);
+}
+
+.activity-company b {
+  color: var(--navy);
 }
 
 .small-tag,
@@ -1953,9 +1982,12 @@ select {
     display: none;
   }
 
-  .topbar-right,
   .topbar-date {
     display: none;
+  }
+
+  .topbar-right {
+    display: flex;
   }
 
   .breadcrumbs {
@@ -2314,6 +2346,468 @@ select {
   color: #95572f;
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --text-primary: #f6f1e8;
+  --text-secondary: #b5c1cf;
+  --text-tertiary: #93a3b4;
+  --border-strong: #34495e;
+  --border-subtle: #34495e;
+  --shadow-card: 0 8px 24px rgba(4, 12, 22, 0.22);
+  --surface-hover: #263d55;
+  --chart-tooltip-bg: #1c3047;
+  --chart-tooltip-border: #34495e;
+  --chart-tooltip-text: #f6f1e8;
+  --graph-edge: #91acc4;
+  --graph-muted-edge: #536b82;
+  --graph-label: #f6f1e8;
+  --graph-label-bg: #1c3047;
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] .app-shell {
+  color: var(--text-primary);
+  background: #101b29;
+}
+
+html[data-theme="dark"] .main-area {
+  background: #101b29;
+}
+
+html[data-theme="dark"] .sidebar {
+  background: #142b46;
+  border-right-color: #34495e;
+}
+
+html[data-theme="dark"] .topbar {
+  background: #142b46;
+  border-bottom-color: #34495e;
+}
+
+html[data-theme="dark"] .breadcrumbs,
+html[data-theme="dark"] .topbar-date,
+html[data-theme="dark"] .page-title-row p,
+html[data-theme="dark"] .metric-top,
+html[data-theme="dark"] .metric-bottom,
+html[data-theme="dark"] .chart-period,
+html[data-theme="dark"] .chart-legend,
+html[data-theme="dark"] .chart-annotation,
+html[data-theme="dark"] .segment-legend,
+html[data-theme="dark"] .activity-type,
+html[data-theme="dark"] .activity-city,
+html[data-theme="dark"] .activity-time,
+html[data-theme="dark"] .activity-company span,
+html[data-theme="dark"] .field-brief-row span,
+html[data-theme="dark"] .field-brief-row small,
+html[data-theme="dark"] .fact span,
+html[data-theme="dark"] .fact small,
+html[data-theme="dark"] .order-row span,
+html[data-theme="dark"] .recommendation-row span,
+html[data-theme="dark"] .recommendation-row small,
+html[data-theme="dark"] .timeline-row time,
+html[data-theme="dark"] .table-sub,
+html[data-theme="dark"] .audit-meta,
+html[data-theme="dark"] .audit-meta time,
+html[data-theme="dark"] .audit-meta small,
+html[data-theme="dark"] .muted-copy,
+html[data-theme="dark"] .disclaimer,
+html[data-theme="dark"] .page-footer {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .page-title-row h1,
+html[data-theme="dark"] .panel-heading h2,
+html[data-theme="dark"] .table-heading h2,
+html[data-theme="dark"] .profile-title h2,
+html[data-theme="dark"] .field-brief-heading h2,
+html[data-theme="dark"] .field-brief-card h3,
+html[data-theme="dark"] .section-divider h3,
+html[data-theme="dark"] .lead-card h3,
+html[data-theme="dark"] .prediction-card h2,
+html[data-theme="dark"] .resolution-head h2,
+html[data-theme="dark"] .audit-card h2,
+html[data-theme="dark"] .graph-inspector h2,
+html[data-theme="dark"] .metric-value,
+html[data-theme="dark"] .breadcrumbs b,
+html[data-theme="dark"] .activity-company b,
+html[data-theme="dark"] .company-primary b,
+html[data-theme="dark"] .field-brief-row b,
+html[data-theme="dark"] .fact b,
+html[data-theme="dark"] .order-row b,
+html[data-theme="dark"] .order-row > strong,
+html[data-theme="dark"] .recommendation-row b,
+html[data-theme="dark"] .graph-node b,
+html[data-theme="dark"] .inspector-fact b,
+html[data-theme="dark"] .lead-evidence p,
+html[data-theme="dark"] .lead-score-breakdown > b,
+html[data-theme="dark"] .lead-score-breakdown span,
+html[data-theme="dark"] .prediction-banner b,
+html[data-theme="dark"] .prediction-card > p,
+html[data-theme="dark"] .match-company h3,
+html[data-theme="dark"] .match-company > span:not(.match-source),
+html[data-theme="dark"] .match-company small,
+html[data-theme="dark"] td,
+html[data-theme="dark"] th {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .nav-section,
+html[data-theme="dark"] .page-title-row .eyebrow,
+html[data-theme="dark"] .lead-evidence > span:first-child,
+html[data-theme="dark"] .lead-limitations > span,
+html[data-theme="dark"] .field-brief-identity span,
+html[data-theme="dark"] .field-brief-card h3 svg,
+html[data-theme="dark"] .field-brief-evidence summary svg,
+html[data-theme="dark"] .field-brief-evidence summary::after,
+html[data-theme="dark"] .graph-search-results span,
+html[data-theme="dark"] .graph-search > svg,
+html[data-theme="dark"] .lead-industry,
+html[data-theme="dark"] .rank-number,
+html[data-theme="dark"] .product-category,
+html[data-theme="dark"] .prediction-label,
+html[data-theme="dark"] .prediction-fit b,
+html[data-theme="dark"] .match-source,
+html[data-theme="dark"] .match-confidence strong,
+html[data-theme="dark"] .score-pill,
+html[data-theme="dark"] .lead-score-line b,
+html[data-theme="dark"] .lead-card-foot svg {
+  color: #f28c45;
+}
+
+html[data-theme="dark"] .metric-card,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .demo-journey,
+html[data-theme="dark"] .demo-journey-steps button,
+html[data-theme="dark"] .demo-record-summary span,
+html[data-theme="dark"] .scenario-banner,
+html[data-theme="dark"] .field-brief-card,
+html[data-theme="dark"] .field-brief-evidence,
+html[data-theme="dark"] .graph-toolbar,
+html[data-theme="dark"] .graph-inspector,
+html[data-theme="dark"] .graph-search-results,
+html[data-theme="dark"] .company-list-row,
+html[data-theme="dark"] .match-company,
+html[data-theme="dark"] .profile-content,
+html[data-theme="dark"] .lead-card,
+html[data-theme="dark"] .prediction-card,
+html[data-theme="dark"] .audit-card,
+html[data-theme="dark"] .resolution-card,
+html[data-theme="dark"] .activity-row {
+  color: var(--text-primary);
+  border-color: #34495e;
+  background: #1c3047;
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="dark"] .metric-card {
+  background: #142b46;
+}
+
+html[data-theme="dark"] .metric-card:hover,
+html[data-theme="dark"] .demo-journey-steps button:hover,
+html[data-theme="dark"] .company-list-row:hover,
+html[data-theme="dark"] .lead-card:hover,
+html[data-theme="dark"] .activity-row:hover,
+html[data-theme="dark"] tbody tr:hover {
+  border-color: #f28c45;
+  background: #263d55;
+}
+
+html[data-theme="dark"] .company-list-row.selected,
+html[data-theme="dark"] .lead-card.lead-selected {
+  border-color: #f28c45;
+  background: #243b55;
+  box-shadow: inset 3px 0 #f28c45;
+}
+
+html[data-theme="dark"] .workspace-switch,
+html[data-theme="dark"] .data-status,
+html[data-theme="dark"] .search-bar,
+html[data-theme="dark"] .filter-toolbar,
+html[data-theme="dark"] .field-brief-controls,
+html[data-theme="dark"] .prediction-controls,
+html[data-theme="dark"] .graph-search,
+html[data-theme="dark"] .graph-search-results button,
+html[data-theme="dark"] .identity-key-row,
+html[data-theme="dark"] .identity-summary,
+html[data-theme="dark"] .confidence-strip,
+html[data-theme="dark"] .timeline,
+html[data-theme="dark"] .resolution-notice,
+html[data-theme="dark"] .resolution-filter,
+html[data-theme="dark"] .match-confidence,
+html[data-theme="dark"] .resolution-evidence,
+html[data-theme="dark"] .resolution-footer,
+html[data-theme="dark"] .lead-score-breakdown,
+html[data-theme="dark"] .lead-limitations,
+html[data-theme="dark"] .prediction-banner,
+html[data-theme="dark"] .prediction-evidence,
+html[data-theme="dark"] .graph-expanded-note {
+  color: var(--text-primary);
+  border-color: #34495e;
+  background: #142b46;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .field-brief-identity > div,
+html[data-theme="dark"] .field-brief-contact-actions a,
+html[data-theme="dark"] .field-brief-contact-actions span {
+  color: var(--text-primary);
+  border-color: #34495e;
+  background: #142b46;
+}
+
+html[data-theme="dark"] .field-brief-action {
+  border-color: #6a5945;
+  background: #243b55;
+}
+
+html[data-theme="dark"] .field-brief-action > p,
+html[data-theme="dark"] .field-brief-action > small,
+html[data-theme="dark"] .field-brief-identity b,
+html[data-theme="dark"] .field-brief-identity small,
+html[data-theme="dark"] .identity-summary b {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .identity-key-row code {
+  color: #f28c45;
+}
+
+html[data-theme="dark"] .search-bar input,
+html[data-theme="dark"] .field-brief-search input,
+html[data-theme="dark"] .filter-toolbar input,
+html[data-theme="dark"] .record-search input,
+html[data-theme="dark"] .resolution-filter input,
+html[data-theme="dark"] .resolution-review-reason input,
+html[data-theme="dark"] .select-control {
+  color: var(--text-primary);
+  border-color: #34495e;
+  background-color: #142b46;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] .graph-search input::placeholder {
+  color: #93a3b4;
+}
+
+html[data-theme="dark"] .graph-workspace,
+html[data-theme="dark"] .graph-canvas .react-flow {
+  border-color: #34495e;
+  background: #101b29;
+}
+
+html[data-theme="dark"] .graph-canvas .react-flow__controls,
+html[data-theme="dark"] .graph-canvas .react-flow__controls-button,
+html[data-theme="dark"] .graph-canvas .react-flow__minimap {
+  color: #f6f1e8;
+  border-color: #34495e;
+  background: #1c3047;
+  fill: #f6f1e8;
+}
+
+html[data-theme="dark"] .graph-node,
+html[data-theme="dark"] .graph-node.node-person,
+html[data-theme="dark"] .graph-node.node-order,
+html[data-theme="dark"] .graph-node.node-location,
+html[data-theme="dark"] .graph-node.node-product {
+  color: #f6f1e8;
+  border-color: #536b82;
+  background: #1c3047;
+}
+
+html[data-theme="dark"] .graph-node > span,
+html[data-theme="dark"] .inspector-fact span,
+html[data-theme="dark"] .graph-evidence b,
+html[data-theme="dark"] .graph-search-results small,
+html[data-theme="dark"] .synthetic-note,
+html[data-theme="dark"] .resolution-notice span,
+html[data-theme="dark"] .confidence-strip small,
+html[data-theme="dark"] .confidence-strip > span,
+html[data-theme="dark"] .prediction-evidence-list,
+html[data-theme="dark"] .activity-indicator {
+  color: #b5c1cf;
+}
+
+html[data-theme="dark"] .confidence-strip strong,
+html[data-theme="dark"] .potential-value,
+html[data-theme="dark"] .prediction-evidence {
+  color: #9ce0b8;
+}
+
+html[data-theme="dark"] .error-state {
+  color: #ffaaa1;
+  border-color: #754d50;
+  background: #3a2930;
+}
+
+html[data-theme="dark"] .error-state b,
+html[data-theme="dark"] .error-state p,
+html[data-theme="dark"] .error-state small {
+  color: #ffd2ca;
+}
+
+html[data-theme="dark"] .graph-evidence,
+html[data-theme="dark"] .inspector-fact,
+html[data-theme="dark"] .field-brief-row,
+html[data-theme="dark"] .section-divider,
+html[data-theme="dark"] .order-row,
+html[data-theme="dark"] .evidence-row,
+html[data-theme="dark"] .timeline-row,
+html[data-theme="dark"] .recommendation-row,
+html[data-theme="dark"] .lead-evidence,
+html[data-theme="dark"] .prediction-evidence,
+html[data-theme="dark"] .predicted-stamp,
+html[data-theme="dark"] .resolution-evidence,
+html[data-theme="dark"] .resolution-footer,
+html[data-theme="dark"] .profile,
+html[data-theme="dark"] .resolution-tabs {
+  border-color: #34495e;
+}
+
+html[data-theme="dark"] .table-heading,
+html[data-theme="dark"] thead,
+html[data-theme="dark"] .activity-row,
+html[data-theme="dark"] tbody tr {
+  color: var(--text-primary);
+  border-color: #34495e;
+  background: #1c3047;
+}
+
+html[data-theme="dark"] .graph-search-results button:hover,
+html[data-theme="dark"] .graph-search-results button:focus-visible {
+  background: #263d55;
+}
+
+html[data-theme="dark"] .button.secondary,
+html[data-theme="dark"] .select-control,
+html[data-theme="dark"] .graph-type-filters button,
+html[data-theme="dark"] .resolution-tabs button {
+  color: var(--text-primary);
+  border-color: #536b82;
+  background: #142b46;
+}
+
+html[data-theme="dark"] .button.secondary:hover,
+html[data-theme="dark"] .select-control:hover,
+html[data-theme="dark"] .graph-type-filters button:hover,
+html[data-theme="dark"] .resolution-tabs button:hover {
+  border-color: #f28c45;
+  background: #263d55;
+}
+
+html[data-theme="dark"] .button.primary,
+html[data-theme="dark"] .button.approve,
+html[data-theme="dark"] .graph-type-filters button.active,
+html[data-theme="dark"] .resolution-tabs button.active {
+  color: #142b46;
+  border-color: #f28c45;
+  background: #f28c45;
+}
+
+html[data-theme="dark"] .button.reject,
+html[data-theme="dark"] .contradiction,
+html[data-theme="dark"] .conflict-copy,
+html[data-theme="dark"] .inline-error,
+html[data-theme="dark"] .signal-chip.signal-weak {
+  color: #ffaaa1;
+  border-color: #754d50;
+  background: #3a2930;
+}
+
+html[data-theme="dark"] .scan-success,
+html[data-theme="dark"] .no-contradiction,
+html[data-theme="dark"] .record-status.verified,
+html[data-theme="dark"] .verified-pill,
+html[data-theme="dark"] .button.approve {
+  color: #9ce0b8;
+  border-color: #3e705c;
+  background: #203d35;
+}
+
+html[data-theme="dark"] .record-status.prospect,
+html[data-theme="dark"] .review-count,
+html[data-theme="dark"] .review-pill,
+html[data-theme="dark"] .small-tag,
+html[data-theme="dark"] .industry-tag,
+html[data-theme="dark"] .prediction-chip,
+html[data-theme="dark"] .demo-dataset-badge,
+html[data-theme="dark"] .demo-record-summary span {
+  color: #f6c18f;
+  border-color: #6a5945;
+  background: #3a3028;
+}
+
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .page-title-row .eyebrow {
+  color: #f28c45;
+}
+
+html[data-theme="dark"] .metric-icon,
+html[data-theme="dark"] .metric-icon.navy,
+html[data-theme="dark"] .metric-icon.amber,
+html[data-theme="dark"] .metric-icon.green,
+html[data-theme="dark"] .metric-icon.blue,
+html[data-theme="dark"] .lead-intro-icon,
+html[data-theme="dark"] .prediction-icon,
+html[data-theme="dark"] .rec-icon,
+html[data-theme="dark"] .company-logo,
+html[data-theme="dark"] .company-logo.large,
+html[data-theme="dark"] .brand-mark {
+  color: #e8dcc5;
+  border-color: #536b82;
+  background: #243b55;
+}
+
+html[data-theme="dark"] .score-bar,
+html[data-theme="dark"] .confidence-track {
+  background: #34495e;
+}
+
+html[data-theme="dark"] .lead-score-breakdown .lead-score-final,
+html[data-theme="dark"] .lead-limitations {
+  border-color: #34495e;
+}
+
+html[data-theme="dark"] .lead-score-breakdown span strong,
+html[data-theme="dark"] .lead-score-breakdown .lead-score-final strong,
+html[data-theme="dark"] .lead-limitations p b,
+html[data-theme="dark"] .lead-limitations p small,
+html[data-theme="dark"] .lead-evidence .inferred-label {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .lead-limitations p .limitation-marker {
+  background: #f28c45;
+}
+
+html[data-theme="dark"] .score-bar i,
+html[data-theme="dark"] .confidence-track i,
+html[data-theme="dark"] .activity-indicator i {
+  background: linear-gradient(90deg, #f28c45, #d96f32);
+}
+
+html[data-theme="dark"] .chart-empty-state {
+  color: var(--text-secondary);
+  border-color: #536b82;
+  background: #142b46;
+}
+
+html[data-theme="dark"] .recharts-cartesian-grid line {
+  stroke: #34495e;
+}
+
+html[data-theme="dark"] .theme-toggle {
+  color: #f6f1e8;
+  border-color: #536b82;
+}
+
+html[data-theme="dark"] .theme-toggle:hover {
+  color: #f28c45;
+  border-color: #f28c45;
+  background: #263d55;
 }
 
 .synthetic-note {
